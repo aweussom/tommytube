@@ -68,6 +68,7 @@ export const FAMILIES = [
     ["christmas", "Christmas", "Christmas", "apple-music-holiday/1555172036"],
     ["family", "Family", "Family", "apple-music-family/1555173397"],
     ["absolute", "Absolute Music", null, null], // the old compilations (compilations.js)
+    ["mrmusic", "Mr Music", null, null], // the Swedish monthly compilations, 1988–2016 (compilations.js)
   ] },
 ];
 

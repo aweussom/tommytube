@@ -40,7 +40,10 @@ Read `TODONT.md` before proposing anything structural.
   page `absolute`): the Norwegian "Absolute Music" 1–60 (1991–2009, 1,110 tracks) and the children's series
   ("Absolute Kidz", 33 albums, mostly the Swedish pressings, and Norway's "Absolute Kids"; 845 tracks). Track lists:
   Absolute Music from the nynorsk Wikipedia's articles, with lengths from MusicBrainz where it has the album and
-  the track (949 of 1,110); the children's from MusicBrainz. Their songs are verified by the **loose rule**
+  the track (949 of 1,110); the children's from MusicBrainz. And Sweden's monthly **"Mr Music"**
+  (genre page `mrmusic`; 237 discs, 3,318 tracks, 1988–2016, from MusicBrainz, 2026-12-12): the numbered ones, "Hits"
+  and "Country"; "Plus", "Dansband" and the yearly collections were left out (the owner). Named by year and month
+  ("Mr Music Hits 1995-05"), since the discs spell it a dozen ways. Their songs are verified by the **loose rule**
   (`match.pick`, tracks marked `loose`: the length first; else artist and title alone, and no edit or other
   version; the owner, 2026-12-12, for these only). Checked, kept and walked like Apple's playlists. The file was
   made once, by hand (MusicBrainz: one request a second at most, it shuts the door for a while otherwise).
