@@ -16,13 +16,18 @@ The name is a working title.
 - **Search as you type**, on the phone, over the catalogue: Norwegian letters folded (`pata` finds *Påtå*),
   word aliases (`jul` finds Christmas songs), prefixes, and misspelt words corrected. The keyboard's search
   key asks YouTube Music as well, for what the catalogue lacks. Earlier searches are listed under an empty box.
-- **Plays in the background**, with the lock screen's and the headset's controls. When the queue ends,
-  a radio of similar songs goes on from the last song.
-- **Library**: liked songs and your own playlists. A song's menu suggests a playlist named after its genre.
+- **Plays in the background**, with the lock screen's and the headset's controls. A song tapped in search is
+  followed by a radio that goes on as long as you listen. A playlist plays once round and stops, with the first
+  song of its radio waiting: Play, on the lock screen too, starts it. That radio is made from the whole list:
+  mostly its own artists, the ones with most songs most, and some from playlists like it.
+- **No live versions** in a radio or an artist's songs, unless you pick one yourself. **Repeat** (all, one
+  song) and **dislike** (skipped, never played again) on the player page.
+- After three hours with no one touching it, the music stops at the end of a song; Play goes on.
+- **Library**: liked and disliked songs and your own playlists. The build (commit and time) is at its foot. A song's menu suggests a playlist named after its genre.
 - **Recently played** and **You might like** on Home, from what was played on this phone.
 - **Backup**: Android's own, to your Google account: the library, the play history and the searches.
 
-Not there yet: downloads for offline, Norwegian radio, dislikes, real icons. `../TODO.md` has the list.
+Not there yet: downloads for offline, Chromecast, the library shared with the server's page, Norwegian radio. `../TODO.md` has the list.
 
 ## How it works
 
@@ -33,7 +38,7 @@ Not there yet: downloads for offline, Norwegian radio, dislikes, real icons. `..
 - `android/`: the app. `PlaybackService` owns the queue; each song is fetched whole to a file in the cache
   before it plays (`Songs.kt`; YouTube throttles a download without a `Range` header to about 33 KB/s).
   `Catalog.kt` keeps the catalogue in SQLite, `LocalSearch.kt` builds the search index from it at start
-  (about 3 s on a Galaxy S22), `History.kt` keeps what was played, `Library.kt` the likes and playlists.
+  (about 3 s on a Galaxy S22), `History.kt` keeps what was played, `Library.kt` the likes and playlists, `Mix.kt` makes a list's radio.
 - **The catalogue** is made by the server every night (`catalog.js` there) as `catalog.ndjson.gz` with a
   `catalog.json` beside it (time, size, SHA-256). The build fetches it into the app when the server has a
   newer one; the app asks for a newer one at most every six hours. The address is `CATALOG` in `App.kt`
