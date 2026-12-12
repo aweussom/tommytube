@@ -58,7 +58,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.navigation.compose.currentBackStackEntryAsState
 import kotlinx.coroutines.CoroutineScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import org.tommytube.core.Card
@@ -74,6 +80,10 @@ private fun yt(): Yt = (LocalContext.current.applicationContext as App).yt
 /** what the search screen shows; kept above the screens, so it is still there on the way back */
 class SearchState {
     var query by mutableStateOf("")
+    /** from the phone's own index, as the query is typed */
+    var local by mutableStateOf(LocalHits())
+    /** from YouTube, for `searched` (asked for with the keyboard's search key) */
+    var searched by mutableStateOf("")
     var songs by mutableStateOf(emptyList<Song>())
     var cards by mutableStateOf(SearchCards(emptyList(), emptyList(), emptyList()))
     var busy by mutableStateOf(false)
@@ -128,9 +138,19 @@ private fun open(nav: NavController, c: Card, player: PlayerUi) = when (c.kind) 
 
 @Composable
 fun Search(st: SearchState, player: PlayerUi, nav: NavController) {
-    val yt = yt()
+    val app = LocalContext.current.applicationContext as App
+    val yt = app.yt
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
+    val focus = remember { FocusRequester() }
+    // as it is typed: the phone's own index, after a short breath so a fast typist isn't searched letter by letter
+    LaunchedEffect(st.query, app.search.of) {
+        val q = st.query
+        if (q.isBlank()) { st.local = LocalHits(); return@LaunchedEffect }
+        delay(60)
+        st.local = withContext(Dispatchers.Default) { app.search.search(q, typing = !q.endsWith(" ")) }
+    }
+    // the search key: YouTube too, for what the catalogue doesn't have
     fun search() {
         val q = st.query.trim()
         if (q.isEmpty() || st.busy) return
@@ -144,6 +164,7 @@ fun Search(st: SearchState, player: PlayerUi, nav: NavController) {
                     val cards = async { runCatching { yt.searchCards(q) }.getOrNull() }
                     st.songs = songs.await()
                     st.cards = cards.await() ?: SearchCards(emptyList(), emptyList(), emptyList())
+                    st.searched = q
                 }
             } catch (e: Exception) {
                 st.failed = e.message ?: "Search failed"
@@ -151,20 +172,38 @@ fun Search(st: SearchState, player: PlayerUi, nav: NavController) {
             st.busy = false
         }
     }
+    val more = st.searched.isNotEmpty() && st.searched == st.query.trim() // YouTube's answer is for what is in the box
+    val local = st.local
+    // artists with their pictures when YouTube has answered; the catalogue's (names only) until then
+    val artists = if (more && st.cards.artists.isNotEmpty()) st.cards.artists else local.artists
+    val songs = if (more) (local.songs + st.songs).distinctBy { it.id } else local.songs
     Column {
         OutlinedTextField(
-            st.query, { st.query = it }, Modifier.fillMaxWidth().padding(12.dp), singleLine = true,
+            st.query, { st.query = it }, Modifier.fillMaxWidth().padding(12.dp).focusRequester(focus), singleLine = true,
             placeholder = { Text("Songs, artists, albums") },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }),
-            trailingIcon = { if (st.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) },
+            trailingIcon = {
+                if (st.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                else if (st.query.isNotEmpty()) TextButton({ st.query = ""; st.searched = ""; st.failed = ""; focus.requestFocus(); keyboard?.show() }) { Text("✕", color = Color.White, fontSize = 18.sp) }
+            },
         )
         if (st.failed.isNotEmpty()) Text(st.failed, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
+        if (local.corrected.isNotEmpty()) Text("Showing results for “${local.corrected}”", Modifier.padding(horizontal = 16.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn {
-            if (st.cards.artists.isNotEmpty()) item { ShelfRow(Shelf("Artists", st.cards.artists.take(10)), player, nav) }
-            if (st.cards.albums.isNotEmpty()) item { ShelfRow(Shelf("Albums", st.cards.albums.take(10)), player, nav) }
-            if (st.songs.isNotEmpty()) item { Section("Songs") }
-            itemsIndexed(st.songs) { i, s -> SongRow(s, s.id == player.id) { player.play(st.songs, i) } }
-            if (st.cards.playlists.isNotEmpty()) item { ShelfRow(Shelf("Playlists", st.cards.playlists.take(10)), player, nav) }
+            if (local.genres.isNotEmpty()) item {
+                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(local.genres) { g -> OutlinedButton({ nav.navigate("genre/${g.id}") }) { Text(g.title, color = Color.White) } }
+                }
+            }
+            if (artists.isNotEmpty()) item { ShelfRow(Shelf("Artists", artists.take(10)), player, nav) }
+            if (local.playlists.isNotEmpty()) item { ShelfRow(Shelf("Playlists", local.playlists), player, nav) }
+            if (more && st.cards.albums.isNotEmpty()) item { ShelfRow(Shelf("Albums", st.cards.albums.take(10)), player, nav) }
+            if (songs.isNotEmpty()) item { Section("Songs") }
+            itemsIndexed(songs) { i, s -> SongRow(s, s.id == player.id) { player.play(songs, i) } }
+            if (more && st.cards.playlists.isNotEmpty()) item { ShelfRow(Shelf("More playlists", st.cards.playlists.take(10)), player, nav) }
+            if (!more && st.query.isNotBlank() && !st.busy) item {
+                TextButton({ search() }, Modifier.padding(8.dp)) { Text("Search everything for “${st.query.trim()}”") }
+            }
         }
     }
 }
@@ -182,6 +221,9 @@ fun ShelfRow(shelf: Shelf, player: PlayerUi, nav: NavController) {
             items(shelf.items) { c ->
                 Column(Modifier.width(132.dp).clickable { open(nav, c, player) }) {
                     if (c.arts.size >= 4) Mosaic(c.arts, 132)
+                    else if (c.kind == "artist" && c.art.isEmpty()) Box(Modifier.size(132.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
+                        Text(c.title.take(1).uppercase(), fontSize = 48.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     else AsyncImage(c.art.ifEmpty { null }, null, Modifier.size(132.dp)
                         .clip(if (c.kind == "artist") CircleShape else RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
                         contentScale = ContentScale.Crop)

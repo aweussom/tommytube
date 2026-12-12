@@ -217,6 +217,39 @@ class Catalog(context: Context) {
         return vote("s.id = ?", s.id).ifEmpty { if (s.artistId.isEmpty()) "" else vote("s.artistId = ?", s.artistId) }
     }
 
+    /** every playlist as a card, with its description (for the search index) */
+    fun allLists(): List<Pair<Card, String>> =
+        helper.readableDatabase.rawQuery("SELECT id, title, sub, arts, info FROM list", null).use { c ->
+            buildList { while (c.moveToNext()) add(Card(c.getString(0), "playlist", c.getString(1), c.getString(2), arts = json.decodeFromString(ListSerializer(String.serializer()), c.getString(3))) to c.getString(4)) }
+        }
+
+    /** every song with the titles of the playlists it is on (for the search index), in the order of `n` */
+    fun eachSong(f: (n: Int, title: String, artist: String, artistId: String, album: String, lists: String) -> Unit) {
+        val db = helper.readableDatabase
+        db.rawQuery("SELECT m.n, l.title FROM member m JOIN list l ON l.id = m.list ORDER BY m.n", null).use { on ->
+            var more = on.moveToFirst()
+            db.rawQuery("SELECT n, title, artist, artistId, album FROM song ORDER BY n", null).use { s ->
+                val lists = StringBuilder()
+                while (s.moveToNext()) {
+                    val n = s.getInt(0)
+                    lists.setLength(0)
+                    while (more && on.getInt(0) <= n) { if (on.getInt(0) == n) lists.append(on.getString(1)).append(' '); more = on.moveToNext() }
+                    f(n, s.getString(1), s.getString(2), s.getString(3), s.getString(4), lists.toString())
+                }
+            }
+        }
+    }
+
+    /** these songs, in the order asked for */
+    fun songs(ns: List<Int>): List<Song> {
+        if (ns.isEmpty()) return emptyList()
+        val by = HashMap<Int, Song>()
+        helper.readableDatabase.rawQuery("SELECT n, id, title, artist, artistId, album, albumId, len, art FROM song WHERE n IN (${ns.joinToString(",")})", null).use { s ->
+            while (s.moveToNext()) by[s.getInt(0)] = Song(s.getString(1), s.getString(2), s.getString(3), s.getString(4), s.getString(5), s.getString(6), s.getInt(7), s.getString(8))
+        }
+        return ns.mapNotNull(by::get)
+    }
+
     /** a playlist with its songs, and its four covers */
     fun list(id: String): Pair<Collection, List<String>>? {
         val db = helper.readableDatabase

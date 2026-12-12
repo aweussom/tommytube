@@ -23,6 +23,7 @@ class App : Application() {
     lateinit var library: Library
     lateinit var catalog: Catalog
     lateinit var history: History
+    lateinit var search: LocalSearch
 
     override fun onCreate() {
         super.onCreate()
@@ -38,12 +39,16 @@ class App : Application() {
         )
         catalog = Catalog(this)
         history = History(this)
+        search = LocalSearch(catalog)
         // the catalogue that came with the app, then a newer file laid in the app's folder on the phone, if any
         kotlin.concurrent.thread {
             runCatching {
                 catalog.importAsset(this)
                 getExternalFilesDir(null)?.let { catalog.importIfNew(File(it, "catalog.ndjson.gz")) }
+                // the search index from what is here now; again if a newer catalogue is fetched
+                search.build()
                 catalog.refresh(client, CATALOG, File(cacheDir, "catalog.tmp"))
+                search.build()
             }.onFailure { Log.w("tt", "catalog: $it") }
         }
         library = Library(File(filesDir, "library.json"))

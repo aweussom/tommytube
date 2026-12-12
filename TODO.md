@@ -109,12 +109,13 @@
 
 ## The app (`app/`, branch `app`)
 
-- **The library is only on the phone**: a backup, so a reinstall or a new phone gets likes and playlists back
-  (Android's own backup to the listener's Google account is the least to build; the catalogue's database must be
-  left out of it, it is over the 25 MB limit). Sync with the Pi's library (`public/library.js`) is a separate question.
+- Android's backup of the library and the history is switched on, not yet seen to restore (reinstall, or
+  `adb shell bmgr backupnow org.tommytube.app`). Sync with the Pi's library (`public/library.js`) is a separate question.
+- **The search index takes 12.4 s to build on a Galaxy S22** (152,511 entries, 2026-12-12, before the folding lost
+  its regular expressions: measure again). Until it is built, typing finds nothing. If still slow: keep it on disk,
+  or ship it built.
 - Not tried on a phone: mobile network, an hour with the screen locked, the app swiped away, Bluetooth and
   headset keys, a 403 on the file (the new lookup), Browse and the genre pages, deleting a playlist, seeking.
-- Search in the catalogue on the phone (SQLite FTS against an index built there: measure both, the owner).
 - The player's volatile values (`PLAYERS` in `Yt.kt`) fetched from the server, so a YouTube change doesn't need a new APK.
 - Downloads to keep (offline), dislikes, the web page's saved lists, Norwegian radio stations (Radio Browser).
 - A name and a package id of its own before anyone else installs it; a signing key of its own; its own repository.

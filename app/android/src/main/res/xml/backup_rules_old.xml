@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same as backup_rules.xml, for Android 11 and earlier. -->
+<full-backup-content>
+    <include domain="file" path="library.json" />
+    <include domain="database" path="history.db" />
+</full-backup-content>
