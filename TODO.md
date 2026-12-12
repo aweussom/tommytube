@@ -115,3 +115,18 @@
 
 - How many of the 1,110 tracks were found, and a look at what the loose rule let through.
 
+
+## Playlists from other services (the owner, 2026-12-12; not started)
+
+- **A user's own playlists from Spotify** (first; YouTube Music's later). A Spotify list is a track list with
+  artist, title and length, like Apple's, so the looking-up and the same-recording rule are there already. It
+  becomes a playlist of the user's own in Library; what isn't found is listed with a search link. One YouTube
+  search a song from the home address, paced like the background.
+- How the list gets out of Spotify, the owner's picture: **a browser inside the app, signed in to Spotify's own
+  web page**, used only to read the playlists (no playing). In the Android app that is a WebView; the page in a
+  browser can't open another site that way, so there it would be a pasted link (Spotify's open page for a shared
+  list, read by the server as Apple's are) or a file. Not looked into: what Spotify's sign-in does in a WebView
+  (Google's refuses them), how many songs its open page gives for a long list, and what its developer API now
+  asks of a small app (Premium and very few users, as remembered; check before counting on it).
+- YouTube Music's lists are on YouTube already: a pasted link can be opened and saved without any looking-up.
+- Not tried before; nothing in TODONT.
