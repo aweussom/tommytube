@@ -118,8 +118,8 @@
 - The player's volatile values (`PLAYERS` in `Yt.kt`) fetched from the server, so a YouTube change doesn't need a new APK.
 - Downloads to keep (offline), dislikes, the web page's saved lists, Norwegian radio stations (Radio Browser).
 - **Signing in with the listener's Google account, for Premium's better audio** (the owner has YouTube Premium
-  Family, 2026-12-12). Signed out the best is Opus ~160 kbit/s (itag 251) or AAC ~128 (140); Premium adds
-  AAC 256 (itag 141) and Opus 256 (774) on the YouTube Music clients. To find out first: which player client
+  Family, 2026-12-12). Signed out the app gets Opus ~130 kbit/s (itag 251) or AAC 128 (140); Premium is
+  said to add AAC 256 (itag 141) and Opus 256 (774) on the YouTube Music clients (from memory, not looked up). To find out first: which player client
   hands those out signed in (the three in `PLAYERS` are the signed-out ones), how the app signs in (TubeHaus and
   yt-dlp use the TV client's device code; cookies are the other way), and what it puts at risk: this is an
   unofficial client on the listener's real account. Nothing here is tried.
