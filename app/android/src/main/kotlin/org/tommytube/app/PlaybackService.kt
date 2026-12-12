@@ -135,7 +135,8 @@ class PlaybackService : MediaSessionService() {
                     spare = null; holding = false
                     if (player.mediaItemCount > n) {
                         player.seekTo(n, 0)
-                        Ask.put(if (list) "The list has played through. Play starts its radio." else "Still listening? Play goes on.", if (list) "Start radio" else "Keep playing") { player.play() }
+                        // after the move's own events (the new song's arrival clears any question)
+                        scope.launch { if (!player.isPlaying) Ask.put(if (list) "The list has played through. Play starts its radio." else "Still listening? Play goes on.", if (list) "Start radio" else "Keep playing") { player.play() } }
                         return
                     }
                 }
