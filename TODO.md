@@ -106,3 +106,18 @@
 - **SABR fallback** only if the side-door clients (VISIONOS, IOS_PRODUCER, ANDROID_VR) all close. TubeHaus'
   `server/sabr/` is the reference; it's large (BotGuard in jsdom), so not before it's needed.
 - A daily `deno task check` on the Pi (cron/systemd timer) that tells you when YouTube changed something.
+
+## The app (`app/`, branch `app`)
+
+- **The library is only on the phone**: a backup, so a reinstall or a new phone gets likes and playlists back
+  (Android's own backup to the listener's Google account is the least to build; the catalogue's database must be
+  left out of it, it is over the 25 MB limit). Sync with the Pi's library (`public/library.js`) is a separate question.
+- Not tried on a phone: mobile network, an hour with the screen locked, the app swiped away, Bluetooth and
+  headset keys, a 403 on the file (the new lookup), Browse and the genre pages, deleting a playlist, seeking.
+- Search in the catalogue on the phone (SQLite FTS against an index built there: measure both, the owner).
+- The player's volatile values (`PLAYERS` in `Yt.kt`) fetched from the server, so a YouTube change doesn't need a new APK.
+- Downloads to keep (offline), dislikes, the web page's saved lists, Norwegian radio stations (Radio Browser).
+- A name and a package id of its own before anyone else installs it; a signing key of its own; its own repository.
+- The catalogue's address is the Pi (`CATALOG` in `App.kt`, `fetchCatalog` in the build): to a static host later.
+- The queue opens at its top, not at the playing song. Icons are text glyphs.
+
