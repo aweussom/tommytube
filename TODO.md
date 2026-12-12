@@ -199,3 +199,24 @@
   `a[href^="/album/"]` the album, the trailing `m:ss` the length. Not tried: a long list, a signed-in page
   (Liked Songs, the list of one's playlists), and a phone's WebView, which may get Spotify's mobile page (another
   layout, pushes its own app) unless it asks as a desktop browser.
+- Signed in, in desktop Chrome (the owner's free account, 2026-12-13): the same script works. The library is a
+  grid too ("Your Library"); each of its rows has an element with id `listrow-title-spotify:playlist:<id>` (or
+  `spotify:collection:tracks` for Liked Songs), so the user's playlists can be listed from it. Liked Songs
+  (`/collection/tracks`) is a track grid like any playlist's.
+
+## The hits of a year (`compilations.js` `years`, 2026-12-13)
+
+- In the server: `cd.year-<year>`, genre page `years`, 65 years, 4,610 tracks. Not seen: how many of the chart's
+  songs the loose rule finds (no lengths), and the page in a browser.
+- **Only the number ones** of Norway's chart (799 songs, the Norwegian Wikipedia). The whole weekly top 10/20
+  would give a couple of hundred songs a year before 1988 too, but both places that have it (VG's own archive,
+  norwegiancharts.com) reserve their content; taking their whole database is the owner's to decide, not done.
+  Wikipedia's table ends in 2022.
+- "The music from when I was 16": the same lists from a year of birth, kept in Library. Waits until the year
+  lists have been used (the owner agreed to wait).
+- The lists play in the order chart first, then the discs as they came out; shuffled was the first thought.
+- **"Hits for Kids"** (the owner, 2026-12-12), gathered from MusicBrainz, not in the server: 94 titles, 2,108
+  tracks, 95 without a length. Norway's own: 17 discs (nos. 4–32, with holes); Denmark's 25, Sweden's 23, and
+  their numbers aren't the same discs. Which to take is the owner's to say.
+- **"Now That's What I Call Music!"**: the British ones (the owner: those were the ones sold here). MusicBrainz'
+  search kept answering 503 and 400 on 2026-12-12; to be fetched again.

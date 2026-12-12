@@ -12,6 +12,8 @@ with a real certificate and sign-in with Google, so a phone away from home talks
 - **The old compilation discs as playlists**: Norway's *Absolute Music* 1–60 (1991–2009) with its children's
   series, and Sweden's monthly *Mr Music* (1988–2016, 237 discs). The discs themselves aren't on any streaming
   service; nearly all their songs are, and each is looked up like the rest.
+- **The hits of a year**, 1958–2022: the songs that topped Norway's singles chart that year, and from 1988 to
+  2016 the songs of that year's compilation discs (some 200 a year in the 1990s).
 - **Radio that stays on topic**: a station is built from Apple's *similar artists* for the song's artist and their
   top songs (official audio, no live versions), not from YouTube's radio. After a playlist, the station is made
   from the whole list: mostly its own artists, the ones with most songs most, and some from playlists like it.
@@ -161,7 +163,7 @@ dropped, and why; `TODO.md` what's next.
 
 - **Home**: charts and editorial playlists first, then new albums and more.
 - **Search**: the search box, and the genre tiles under it (Sing, Pop, Rock & metal, … Moods, Decades & seasons;
-  Absolute Music and Mr Music are among the last). Your earlier searches are listed under an empty box: tap one to
+  Year by year, Absolute Music and Mr Music are among the last). Your earlier searches are listed under an empty box: tap one to
   search again, ✕ to forget it.
 - **Library**: liked songs, your playlists, saved playlists and albums, artists you've visited.
 - Tap a song in search: it plays, then a station follows, and goes on as long as you listen. Tap a song in a
@@ -247,6 +249,7 @@ Times are Europe/Oslo, from the commits.
 - **2026-12-12** — The same library on every device: likes, dislikes and playlists follow the Google account.
 - **2026-12-12** — The old compilation discs as playlists (Absolute Music, Absolute Kidz, Mr Music). A playlist
   plays once round and stops, and its radio is made from the whole list. A nightly catalogue for the Android app.
+- **2026-12-13** — The hits of each year, 1958–2022, from Norway's number ones and the year's compilation discs.
 
 ## License
 
