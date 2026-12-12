@@ -26,6 +26,9 @@ import org.tommytube.core.num
 import org.tommytube.core.str
 import java.io.File
 import java.io.InputStream
+import java.security.MessageDigest
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.util.zip.GZIPInputStream
 
 class Catalog(context: Context) {
@@ -63,6 +66,39 @@ class Catalog(context: Context) {
         val t0 = System.currentTimeMillis()
         val n = context.assets.open(name).use(::import)
         android.util.Log.i("tt", "catalog: the app's own, $n lines in ${System.currentTimeMillis() - t0} ms")
+    }
+
+    /**
+     * A newer catalogue from where it is published (`base`/catalog.json says when it was made, how big it is and
+     * its SHA-256; `base`/catalog.ndjson.gz is fetched only when that is newer than the one here). Asked for at
+     * most every six hours. The file is checked against the sum before anything here is replaced.
+     */
+    fun refresh(client: OkHttpClient, base: String, tmp: File) {
+        if (System.currentTimeMillis() - prefs.getLong("asked", 0) < 6 * 3600_000L) return
+        val info = client.newCall(Request.Builder().url("$base/catalog.json").build()).execute().use {
+            if (it.code != 200) throw java.io.IOException("catalog.json: ${it.code}")
+            json.parseToJsonElement(it.body.string())
+        }
+        prefs.edit().putLong("asked", System.currentTimeMillis()).apply()
+        if ((info["at"].num()?.toLong() ?: 0) <= prefs.getLong("at", 0)) return
+        val t0 = System.currentTimeMillis()
+        try {
+            val sum = MessageDigest.getInstance("SHA-256")
+            client.newCall(Request.Builder().url("$base/catalog.ndjson.gz").build()).execute().use { r ->
+                if (r.code != 200) throw java.io.IOException("catalog.ndjson.gz: ${r.code}")
+                tmp.outputStream().use { out ->
+                    val buf = ByteArray(1 shl 16)
+                    val body = r.body.byteStream()
+                    while (true) { val n = body.read(buf); if (n < 0) break; sum.update(buf, 0, n); out.write(buf, 0, n) }
+                }
+            }
+            val hex = sum.digest().joinToString("") { "%02x".format(it) }
+            if (hex != info["sha256"].str() || tmp.length() != info["bytes"].num()?.toLong()) throw java.io.IOException("the fetched catalogue isn't the one announced")
+            val n = tmp.inputStream().use(::import)
+            android.util.Log.i("tt", "catalog: fetched, $n lines, ${tmp.length() / 1024} KB in ${System.currentTimeMillis() - t0} ms")
+        } finally {
+            tmp.delete()
+        }
     }
 
     /** read a catalogue file in, if it isn't the one already here */

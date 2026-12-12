@@ -14,6 +14,9 @@ import org.tommytube.core.Yt
 import java.io.File
 import java.util.concurrent.TimeUnit
 
+/** where the catalogue is published (catalog.js on the server); to move to a static host */
+const val CATALOG = "https://tommytube.duckdns.org:8443/catalog"
+
 class App : Application() {
     lateinit var yt: Yt
     lateinit var songs: Songs
@@ -40,6 +43,7 @@ class App : Application() {
             runCatching {
                 catalog.importAsset(this)
                 getExternalFilesDir(null)?.let { catalog.importIfNew(File(it, "catalog.ndjson.gz")) }
+                catalog.refresh(client, CATALOG, File(cacheDir, "catalog.tmp"))
             }.onFailure { Log.w("tt", "catalog: $it") }
         }
         library = Library(File(filesDir, "library.json"))
