@@ -348,9 +348,11 @@ function saveQueue() {
 }
 
 /** play `songs` from `i`; the queue goes on with the last song's radio when it runs out */
+// A list started at its song i plays one round: on to the bottom, then from the top down to the song before i, and
+// stops (the owner, 2026-12-12). So the queue is the list turned to start there; Repeat still goes round for ever.
 function playList(songs, i = 0, from = "") {
-  P.queue = songs.map(slim);
-  P.i = i;
+  P.queue = [...songs.slice(i), ...songs.slice(0, i)].map(slim);
+  P.i = 0;
   P.from = from;
   P.radioFor = "";
   load(true);
