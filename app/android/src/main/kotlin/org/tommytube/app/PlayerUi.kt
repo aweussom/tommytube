@@ -75,9 +75,14 @@ class PlayerUi : Player.Listener {
     }
 
     /** play `songs` from the one at `index`; the rest are the queue */
-    fun play(songs: List<Song>, index: Int) {
+    /**
+     * Play these from the one at `index`. round (a playlist, an album): on to the bottom, then from the top down
+     * to the song before the one started on, and stop there; else (search hits) radio goes on after the last.
+     */
+    fun play(songs: List<Song>, index: Int, round: Boolean = true) {
         val c = controller ?: return
-        c.setMediaItems(songs.map { it.toItem() }, index, 0)
+        if (round) c.setMediaItems((songs.drop(index) + songs.take(index)).map { it.toItem(true) }, 0, 0)
+        else c.setMediaItems(songs.map { it.toItem() }, index, 0)
         c.prepare()
         c.play()
     }
@@ -104,7 +109,7 @@ class PlayerUi : Player.Listener {
             if (c.currentMediaItemIndex + 1 < c.mediaItemCount) c.removeMediaItems(c.currentMediaItemIndex + 1, c.mediaItemCount)
             if (c.currentMediaItemIndex > 0) c.removeMediaItems(0, c.currentMediaItemIndex)
             c.addMediaItems(rest.map { it.toItem() })
-        } else play(listOf(s) + rest, 0)
+        } else play(listOf(s) + rest, 0, round = false)
     }
 
 }
@@ -116,9 +121,9 @@ fun MediaItem.toSong(): Song {
         m.albumTitle?.toString() ?: "", x?.getString("albumId") ?: "", x?.getInt("len") ?: 0, m.artworkUri?.toString() ?: "")
 }
 
-/** a song as the player's item; the service gives it its URI */
-fun Song.toItem(): MediaItem = MediaItem.Builder().setMediaId(id).setUri("tt://song/$id").setMediaMetadata(
+/** a song as the player's item; the service gives it its URI. list: one of a list played round, no radio after it */
+fun Song.toItem(list: Boolean = false): MediaItem = MediaItem.Builder().setMediaId(id).setUri("tt://song/$id").setMediaMetadata(
     MediaMetadata.Builder().setTitle(title).setArtist(artist).setAlbumTitle(album)
         .setArtworkUri(if (art.isEmpty()) null else Uri.parse(art))
-        .setExtras(Bundle().apply { putString("artistId", artistId); putString("albumId", albumId); putInt("len", len) }).build(),
+        .setExtras(Bundle().apply { putString("artistId", artistId); putString("albumId", albumId); putInt("len", len); putBoolean("list", list) }).build(),
 ).build()

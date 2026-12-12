@@ -78,7 +78,8 @@ class PlaybackService : MediaSessionService() {
             // the last song of the queue has started: its radio is added behind it, so the music doesn't stop
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                 val id = item?.mediaId ?: return
-                if (player.hasNextMediaItem() || id == radioFor) return
+                // the last of a list played round: it stops there (PlayerUi.play)
+                if (player.hasNextMediaItem() || id == radioFor || item.mediaMetadata.extras?.getBoolean("list") == true) return
                 radioFor = id
                 scope.launch {
                     val more = try { (application as App).yt.radio(id) } catch (e: Exception) { radioFor = ""; return@launch }

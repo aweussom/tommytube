@@ -135,7 +135,7 @@ fun Root(player: PlayerUi, app: App) {
 private fun open(nav: NavController, c: Card, player: PlayerUi) = when (c.kind) {
     "artist" -> nav.navigate("artist/${c.id}")
     "playlist" if c.id.startsWith("pl.") || c.id.startsWith("cd.") -> nav.navigate("list/${c.id}") // one of the catalogue's
-    "video" -> player.play(listOf(Song(c.id, c.title, c.sub, art = c.art)), 0)
+    "video" -> player.play(listOf(Song(c.id, c.title, c.sub, art = c.art)), 0, round = false)
     else -> nav.navigate("album/${c.id}")
 }
 
@@ -215,7 +215,7 @@ fun Search(st: SearchState, player: PlayerUi, nav: NavController) {
             if (local.playlists.isNotEmpty()) item { ShelfRow(Shelf("Playlists", local.playlists), player, nav) }
             if (more && st.cards.albums.isNotEmpty()) item { ShelfRow(Shelf("Albums", st.cards.albums.take(10)), player, nav) }
             if (songs.isNotEmpty()) item { Section("Songs") }
-            itemsIndexed(songs) { i, s -> SongRow(s, s.id == player.id) { app.searches.add(st.query); player.play(songs, i) } }
+            itemsIndexed(songs) { i, s -> SongRow(s, s.id == player.id) { app.searches.add(st.query); player.play(songs, i, round = false) } }
             if (more && st.cards.playlists.isNotEmpty()) item { ShelfRow(Shelf("More playlists", st.cards.playlists.take(10)), player, nav) }
             if (!more && st.query.isNotBlank() && !st.busy) item {
                 TextButton({ search() }, Modifier.padding(8.dp)) { Text("Search everything for “${st.query.trim()}”") }
