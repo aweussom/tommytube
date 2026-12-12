@@ -136,8 +136,5 @@
 
 ## The old compilations (`compilations.js`)
 
-- Lengths for Absolute Music's tracks from MusicBrainz (it has 58 of the 60 Norwegian albums), so most are verified
-  by the full rule; and the children's series from there ("Absolute Kidz", 33 albums, mostly the Swedish pressings;
-  "Absolute Kids", Norway 2000). MusicBrainz answered 503, then nothing, on 2026-12-12 after ~10 requests: go slower.
 - How many of the 1,110 tracks were found, and a look at what the loose rule let through.
 
