@@ -123,7 +123,12 @@ const pl = {
     toast(`Removed from ${pl.get(id)?.name}`);
   },
   rename(id, name) { pl.save((l) => { const p = l.find((x) => x.id === id); if (p) p.name = name; }); },
-  del(id) { const n = pl.get(id)?.name; pl.save((l) => l.splice(l.findIndex((x) => x.id === id), 1)); toast(`Deleted ${n}`); },
+  del(id) {
+    const p = pl.get(id);
+    if (!p) return; // gone already (deleted on another device while the question was open): nothing else goes
+    pl.save((l) => { const i = l.findIndex((x) => x.id === id); if (i >= 0) l.splice(i, 1); });
+    toast(`Deleted ${p.name}`);
+  },
 };
 /** the name to suggest for a new playlist: where the song was playing from (TommyTube's rule), made unique */
 function freeName(base) {
@@ -178,8 +183,7 @@ const sync = {
         sync.again = true;
         return;
       }
-      L.sentOk(stamps, sent);
-      const lists = sync.lists(), changed = L.receive(lists, stamps, r.entries);
+      const lists = sync.lists(), changed = L.receive(lists, stamps, r.entries, sent);
       for (const k of changed) store.put(k, lists[k]);
       store.put("stamps", stamps); store.put("rev", r.rev);
       if (changed.length) sync.shown();
@@ -409,15 +413,17 @@ async function playArtistRadio(name, ytRadio) {
 async function extendWithRadio(seed) {
   if (!seed || P.radioFor === seed.id) return;
   P.radioFor = seed.id;
+  const queue = P.queue;
   try {
     const songs = await api("radio", { v: seed.id, artist: seed.artist || "", title: seed.title || "" });
+    if (P.queue !== queue) return; // another list was started meanwhile: these songs aren't for it
     const have = new Set(P.queue.map((s) => s.id));
     const add = songs.filter((s) => !have.has(s.id) && !lib.disliked(s.id));
     P.queue.push(...add.map(slim));
     saveQueue();
     paintQueue();
     prepareNext();
-  } catch { P.radioFor = ""; }
+  } catch { if (P.queue === queue) P.radioFor = ""; }
 }
 
 function prepareNext() {

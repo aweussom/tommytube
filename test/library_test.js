@@ -15,9 +15,8 @@ function sync(d, doc, now = 1e6) {
   L.seed(d.stamps, d.lists);
   const changes = L.outgoing(d.stamps, d.lists);
   L.take(doc, changes, now);
-  const entries = L.since(doc, d.rev);
-  L.sentOk(d.stamps, changes);
-  const changed = L.receive(d.lists, d.stamps, entries);
+  const entries = JSON.parse(JSON.stringify(L.since(doc, d.rev, changes))); // as it arrives: a copy
+  const changed = L.receive(d.lists, d.stamps, entries, changes);
   d.rev = doc.rev || 0;
   return changed;
 }
@@ -89,8 +88,10 @@ test("a change made while the answer was on its way is still unsent", () => {
   const phone = device();
   phone.set("likes", [song("a")], 100);
   const sent = L.outgoing(phone.stamps, phone.lists);
+  const doc = {};
+  L.take(doc, sent, 1000);
   phone.set("likes", [], 150);
-  L.sentOk(phone.stamps, sent);
+  assert.deepEqual(L.receive(phone.lists, phone.stamps, L.since(doc, 0, sent), sent), []);
   assert.deepEqual(L.outgoing(phone.stamps, phone.lists), { likes: { a: { t: 150, del: 1 } } });
 });
 
@@ -111,4 +112,42 @@ test("the Pi lost its copy: a device sends everything again", () => {
   phone.rev = 0;
   sync(phone, fresh);
   assert.deepEqual(Object.keys(fresh.likes), ["a"]);
+});
+
+test("a device with a slow clock still removes what it has seen", () => {
+  const doc = {}, fast = device(), slow = device();
+  fast.set("likes", [song("a")], 5000);
+  sync(fast, doc, 9000);
+  sync(slow, doc, 9000);
+  slow.set("likes", [], 100); // its clock says 100, long before the like
+  sync(slow, doc, 9000);
+  sync(fast, doc, 9000);
+  assert.deepEqual(fast.lists.likes, []);
+  assert.deepEqual(slow.lists.likes, []);
+});
+
+test("what the Pi turns down comes back: the device takes the Pi's", () => {
+  const doc = {}, phone = device(), pc = device();
+  phone.set("likes", [song("a")], 100);
+  sync(phone, doc);
+  sync(pc, doc);
+  // both change the same thing unseen by the other; the pc's stamp is the older one
+  phone.set("likes", [], 300);
+  pc.set("likes", [{ id: "a", title: "A, renamed" }], 200);
+  sync(phone, doc);
+  assert.deepEqual(sync(pc, doc), ["likes"]);
+  assert.deepEqual(pc.lists.likes, []);
+  assert.deepEqual(L.outgoing(pc.stamps, pc.lists), {});
+});
+
+test("a clock ahead: the device takes the stamp the Pi gave, so later changes from others win", () => {
+  const doc = {}, ahead = device(), pc = device();
+  ahead.set("playlists", [{ id: "p", name: "One", songs: [] }], 9e15);
+  sync(ahead, doc, 1000);
+  assert.equal(ahead.stamps.playlists.p.t, 1000);
+  sync(pc, doc, 1000);
+  pc.set("playlists", [{ id: "p", name: "Two", songs: [] }], 1500);
+  sync(pc, doc, 2000);
+  sync(ahead, doc, 2000);
+  assert.equal(ahead.lists.playlists[0].name, "Two");
 });

@@ -5,7 +5,8 @@
 // An entry is { t, v } (the thing, changed at t on the device's clock) or { t, del: 1 } (removed at t: kept, so
 // the removal reaches the other devices too). The newest entry wins, whole: a playlist is one entry.
 // The server marks each entry it takes with r, the document's rev at that change. A device sends what it changed
-// and the rev it last saw, and gets back every entry with a higher r.
+// and the rev it last saw, and gets back every entry with a higher r, and the Pi's entry for each thing it sent:
+// if the Pi kept another (a device with a slow clock loses to a stamp it hadn't seen), the device takes that one.
 //
 // A device keeps its lists as before (arrays in localStorage) and beside them `stamps`:
 // { kind: { id: { t, del?, d? } } }, d = not yet sent.
@@ -31,11 +32,13 @@ export function take(doc, changes, now = Date.now()) {
   return changed;
 }
 
-/** the entries a device that last saw rev `have` is missing */
-export function since(doc, have = 0) {
+/** the entries a device that last saw rev `have` is missing, and the Pi's own for everything it just `sent` */
+export function since(doc, have = 0, sent = null) {
   const out = {};
   for (const kind of KINDS) {
-    for (const [id, e] of Object.entries(doc[kind] || {})) if (e.r > have) (out[kind] ||= {})[id] = e;
+    const mine = doc[kind] || {};
+    for (const [id, e] of Object.entries(mine)) if (e.r > have) (out[kind] ||= {})[id] = e;
+    for (const id of Object.keys(sent?.[kind] || {})) if (Object.hasOwn(mine, id)) (out[kind] ||= {})[id] = mine[id];
   }
   return out;
 }
@@ -45,12 +48,14 @@ export function since(doc, have = 0) {
 export function note(stamps, kind, before, after, now = Date.now()) {
   const st = (stamps[kind] ||= {});
   const was = new Map((before || []).map((x) => [x.id, JSON.stringify(x)]));
+  // never older than the stamp this device knows for the thing: a clock that's behind still wins over what it saw
+  const t = (id) => Math.max(now, (st[id]?.t || 0) + 1);
   let changed = false;
   for (const x of after || []) {
-    if (was.get(x.id) !== JSON.stringify(x)) { st[x.id] = { t: now, d: 1 }; changed = true; }
+    if (was.get(x.id) !== JSON.stringify(x)) { st[x.id] = { t: t(x.id), d: 1 }; changed = true; }
     was.delete(x.id);
   }
-  for (const id of was.keys()) { st[id] = { t: now, del: 1, d: 1 }; changed = true; }
+  for (const id of was.keys()) { st[id] = { t: t(id), del: 1, d: 1 }; changed = true; }
   return changed;
 }
 
@@ -76,24 +81,24 @@ export function outgoing(stamps, lists) {
   return out;
 }
 
-/** the Pi has `sent`: those are no longer unsent, unless changed again meanwhile */
-export function sentOk(stamps, sent) {
-  for (const kind of KINDS) {
-    for (const [id, e] of Object.entries(sent?.[kind] || {})) {
-      const s = stamps[kind]?.[id];
-      if (s && s.t === e.t && !!s.del === !!e.del) delete s.d;
-    }
-  }
-}
-
-/** entries from the Pi into this device's lists and stamps; returns the kinds that changed */
-export function receive(lists, stamps, entries) {
+/** the Pi's answer into this device's lists and stamps: `entries` from the Pi, `sent` what this device sent with
+ * the request. Returns the kinds that changed. What was sent and not changed again meanwhile is no longer unsent,
+ * and for those the Pi's entry is taken whatever its stamp (the Pi may have kept another, or held the stamp to its
+ * own clock); anything else from the Pi is taken when it's newer. */
+export function receive(lists, stamps, entries, sent = null) {
   const changed = [];
+  const asSent = (kind, id) => {
+    const s = sent?.[kind]?.[id], mine = stamps[kind]?.[id];
+    return !!s && !!mine && mine.t === s.t && !!mine.del === !!s.del;
+  };
   for (const kind of KINDS) {
     const st = (stamps[kind] ||= {});
     let l = lists[kind] || [], hit = false;
     for (const [id, e] of Object.entries(entries?.[kind] || {})) {
-      if (!wins(e, st[id])) continue;
+      if (asSent(kind, id)) {
+        const s = sent[kind][id];
+        if (e.t === s.t && !!e.del === !!s.del && (e.del || JSON.stringify(e.v) === JSON.stringify(s.v))) { delete st[id].d; continue; }
+      } else if (!wins(e, st[id])) continue;
       st[id] = { t: e.t, ...(e.del ? { del: 1 } : {}) };
       l = l.filter((x) => x.id !== id);
       if (!e.del) l.push(e.v);
@@ -106,6 +111,10 @@ export function receive(lists, stamps, entries) {
     l.sort(kind === "playlists" ? (a, b) => byId(b, a) : (a, b) => t(b) - t(a) || byId(a, b));
     lists[kind] = l;
     changed.push(kind);
+  }
+  // sent, and the Pi said nothing about it (it took none of it in: junk): not sent again
+  for (const kind of KINDS) {
+    for (const id of Object.keys(sent?.[kind] || {})) if (!entries?.[kind]?.[id] && asSent(kind, id)) delete stamps[kind][id].d;
   }
   return changed;
 }

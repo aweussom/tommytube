@@ -312,11 +312,10 @@ app.post("/api/library", bodyLimit({ maxSize: 4 << 20, onError: (c) => c.json({ 
   if (!body || typeof body !== "object") return c.json({ error: "bad body" }, 400);
   if (body.who && body.who !== who) return c.json({ who, other: true }); // the device holds someone else's library
   const doc = db.get("library", who) || { rev: 0 };
-  if (library.take(doc, body.changes)) {
-    db.put("library", who, doc);
-    db.flush();
-  }
-  return c.json({ who, rev: doc.rev, entries: library.since(doc, Number(body.have) || 0) });
+  if (library.take(doc, body.changes)) db.put("library", who, doc);
+  // a device stops sending a change once it's answered: only when it is on disk (also one left from a failed write)
+  if (!db.flush()) return c.json({ error: "not saved, try again" }, 503);
+  return c.json({ who, rev: doc.rev, entries: library.since(doc, Number(body.have) || 0, body.changes) });
 });
 app.get("/api/:name", async (c) => {
   const name = c.req.param("name");

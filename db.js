@@ -32,6 +32,7 @@ export function open(dir, logger = console.log) {
   db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA synchronous = NORMAL;
+    PRAGMA busy_timeout = 5000;
     CREATE TABLE IF NOT EXISTS kv (
       kind  TEXT NOT NULL,
       key   TEXT NOT NULL,
@@ -58,11 +59,11 @@ export function put(kind, key, value) {
 }
 export const del = (kind, key) => put(kind, key, null);
 
-/** what's queued, in one transaction */
+/** what's queued, in one transaction; false if it couldn't be written (it's then still queued, tried again within the minute) */
 export function flush() {
   clearTimeout(timer);
   timer = 0;
-  if (!db || !queue.size) return;
+  if (!db || !queue.size) return true;
   const up = db.prepare("INSERT INTO kv (kind, key, value) VALUES (?, ?, ?) ON CONFLICT (kind, key) DO UPDATE SET value = excluded.value");
   const rm = db.prepare("DELETE FROM kv WHERE kind = ? AND key = ?");
   const items = [...queue.values()];
@@ -71,9 +72,13 @@ export function flush() {
     db.exec("BEGIN");
     for (const { kind, key, value } of items) value === null ? rm.run(kind, key) : up.run(kind, key, JSON.stringify(value));
     db.exec("COMMIT");
+    return true;
   } catch (e) {
     try { db.exec("ROLLBACK"); } catch { /* none open */ }
-    log(`db: ${e.message}`);
+    for (const it of items) if (!queue.has(`${it.kind}\0${it.key}`)) queue.set(`${it.kind}\0${it.key}`, it);
+    timer = setTimeout(flush, 60e3);
+    log(`db: ${e.message} (${items.length} writes kept for the next try)`);
+    return false;
   }
 }
 export function close() {

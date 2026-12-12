@@ -227,6 +227,7 @@ async function lookUp(t, job = null) {
     return s;
   } catch (e) {
     log(`look up "${t.artist} – ${t.title}": ${e.message}`);
+    if (job) job.failed = (job.failed || 0) + 1;
     return null;
   }
 }
@@ -281,6 +282,14 @@ function startJob(id, bg = false) {
     const head = A.playlist(await apple(`playlist/x/${id}`), id);
     const j = { at: Date.now(), head, res: [], done: 0, bg };
     j.finished = Promise.all(head.tracks.map((t, i) => lookUp(t, j).then((s) => { j.res[i] = s; j.done++; }))).then(() => {
+      // lookups that failed (YouTube out of reach, a wall) or a playlist read as empty say nothing about its songs:
+      // the list kept from before stays, and devices that downloaded it don't drop songs for it
+      const old = savedList(id);
+      if ((j.failed || !head.tracks.length) && old?.songs?.length) {
+        log(`list ${id}: ${j.failed || 0} of ${head.tracks.length} lookups failed; the one kept from before stays`);
+        jobs.delete(id);
+        return;
+      }
       const v = view(j);
       db.put("lists", id, { ...v, pending: false });
       loadKept();
