@@ -100,6 +100,16 @@ h2.sec small, h2.sec a { font-weight: 600; color: var(--fg2); font-size: 13px; }
 .shelf { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x proximity; margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; }
 .shelf::-webkit-scrollbar { display: none; }
 .shelf-wrap { position: relative; }
+/* "Show all": the row as a list, every card a line */
+h2.sec .all { font-weight: 600; color: var(--fg2); font-size: 13px; }
+.shelf-wrap.open .shelf { flex-direction: column; gap: 0; overflow: visible; }
+.shelf-wrap.open .nudge { display: none; }
+.shelf-wrap.open .card { width: 100%; display: grid; grid-template-columns: 64px 1fr; column-gap: 12px; align-items: center; padding: 7px 0; }
+.shelf-wrap.open .card > :first-child { grid-row: 1 / 3; width: 64px; height: 64px; border-radius: 4px; box-shadow: none; }
+.shelf-wrap.open .card.artist > :first-child { border-radius: 50%; }
+.shelf-wrap.open .card b { margin-top: 0; align-self: end; font-size: 16px; font-weight: 500; -webkit-line-clamp: 1; }
+.shelf-wrap.open .card small { align-self: start; font-size: 14px; -webkit-line-clamp: 1; }
+.shelf-wrap.open .drawn b { display: none; }
 .nudge { display: none; }
 @media (hover: hover) and (pointer: fine) {
   .nudge {

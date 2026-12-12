@@ -799,7 +799,15 @@ document.addEventListener("click", (e) => {
   const sh = b.parentElement.querySelector(".shelf");
   sh.scrollBy({ left: (b.classList.contains("l") ? -1 : 1) * sh.clientWidth * 0.85, behavior: "smooth" });
 });
-const shelfHtml = (s) => `<h2 class="sec">${esc(s.title)}</h2>${cards(s.items)}`;
+// a row's heading; with many cards, "Show all" turns the row into a list of them all, and back
+const sec = (title, n) => `<h2 class="sec">${esc(title)}${n > 6 ? `<button class="all" data-all>Show all</button>` : ""}</h2>`;
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-all]");
+  if (!b) return;
+  const open = b.parentElement.nextElementSibling.classList.toggle("open");
+  b.textContent = open ? "Show fewer" : "Show all";
+});
+const shelfHtml = (s) => sec(s.title, s.items.length) + cards(s.items);
 
 function onSongTap(e) {
   const li = e.target.closest(".song");
@@ -881,9 +889,9 @@ const pages = {
       ${r.corrected ? `<p class="note">Showing what matches “${esc(r.corrected)}”</p>` : ""}
       ${genres.length ? `<div class="chips" style="margin-top:12px">${genres.map((g) => `<button class="chip fam f${GENRES[g.id]?.fi ?? 0}" data-kind="genre" data-id="${esc(g.id)}">${esc(g.title)}</button>`).join("")}</div>` : ""}
       ${r.songs.length ? `<h2 class="sec">Songs</h2>${songList(r.songs.slice(0, 10), { mode: "radio" })}` : ""}
-      ${r.playlists.length ? `<h2 class="sec">Playlists</h2>${cards(r.playlists.slice(0, 16))}` : ""}
-      ${artists.length ? `<h2 class="sec">Artists</h2>${cards(artists)}` : ""}
-      ${albums.length ? `<h2 class="sec">Albums</h2>${cards(albums)}` : ""}
+      ${r.playlists.length ? sec("Playlists", r.playlists.length) + cards(r.playlists) : ""}
+      ${artists.length ? sec("Artists", artists.length) + cards(artists) : ""}
+      ${albums.length ? sec("Albums", albums.length) + cards(albums) : ""}
       ${r.songs.length > 10 ? `<h2 class="sec">More songs</h2>${songList(r.songs.slice(10), { mode: "radio" })}` : ""}
       ${!r.songs.length && !artists.length && !albums.length && !r.playlists.length && !genres.length ? `<p class="empty">Nothing found for “${esc(q)}”.</p>` : ""}`;
     view.onclick = onTap;

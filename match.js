@@ -14,6 +14,10 @@ const names = (s) => String(s || "").split(/,|&|\band\b|\bx\b|\bfeat\.?|\bft\.?|
 // "Single Version", "Radio Edit", "Remastered" name the same recording (lengths are checked anyway)
 const VERSION = /\b(live|remix|mix|acoustic|instrumental|karaoke|sped up|slowed|reverb|cover|demo)\b/g;
 const versions = (s) => new Set(String(s || "").toLowerCase().match(VERSION) || []);
+// with no length to check, an edit is another version too ("Radio Edit", "Phunk Investigation Radio Edit",
+// "Album Version", "Extended"): the owner, 2026-12-12
+const EDITION = /\b(edit|radio|version|extended|club|dub|cut)\b/g;
+const editions = (s) => new Set(String(s || "").toLowerCase().match(EDITION) || []);
 
 /**
  * title and length agree and neither is another version: the same recording if the artist agrees too.
@@ -24,8 +28,9 @@ export function alike(t, s, anyLen = false) {
   if (!anyLen && (!t.len || Math.abs(s.len - t.len) > Math.max(4, t.len * 0.03))) return false;
   const tt = norm(t.title), st = norm(s.title);
   if (!tt || !st || !(tt === st || st.startsWith(tt + " ") || tt.startsWith(st + " "))) return false;
-  const tv = versions(t.title), sv = versions(s.title);
-  return tv.size === sv.size && [...tv].every((w) => sv.has(w));
+  const sameSet = (a, b) => a.size === b.size && [...a].every((w) => b.has(w));
+  if (anyLen && !sameSet(editions(t.title), editions(s.title))) return false;
+  return sameSet(versions(t.title), versions(s.title));
 }
 
 /** t: { title, artist, len } from elsewhere; s: a YouTube Music song */
@@ -39,7 +44,7 @@ export function same(t, s, anyLen = false) {
  * The first of YouTube Music's top answers that is the same recording, or null.
  * A track marked `loose` (the owner, 2026-12-12: only the old compilations, whose track lists often lack the
  * length or have it from another pressing) also takes the first answer where artist and title agree and neither is
- * another version, when none agrees on the length too. Another mix of the same song can slip through that way.
+ * another version or an edit ("Radio Edit", "Album Version"…), when none agrees on the length too.
  */
 export function pick(t, songs) {
   const top = (songs || []).slice(0, 6);
@@ -85,4 +90,4 @@ export function oneEach(songs) {
 }
 
 /** a key for remembering a lookup */
-export const key = (t) => `${norm(t.artist)}|${norm(t.title)}|${Math.round((t.len || 0) / 5)}${t.loose ? "|loose" : ""}`;
+export const key = (t) => `${norm(t.artist)}|${norm(t.title)}|${Math.round((t.len || 0) / 5)}${t.loose ? "|loose2" : ""}`;

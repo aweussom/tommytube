@@ -227,7 +227,7 @@ function mergeSearch(query, y, mine) {
   return {
     query, corrected: mine.corrected, genres: mine.genres.filter(full).map(plain), songs, artists: y.artists,
     albums: once([...y.albums, ...mine.albums.filter(full)]).slice(0, 16),
-    playlists: ex.dressCards(once([...mine.playlists.filter(full), ...y.playlists, ...mine.playlists]).slice(0, 20)),
+    playlists: ex.dressCards(once([...mine.playlists.filter(full), ...y.playlists, ...mine.playlists]).slice(0, 80)),
   };
 }
 

@@ -537,10 +537,19 @@ function index(pageCards) {
 }
 
 /** the Pi's own hits for a query, by kind; `corrected` when a misspelt word was replaced */
+const NATURAL = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 export function localSearch(query, pageCards) {
-  const { hits, corrected } = S.find(index(pageCards), query, { limit: 120 });
+  const { hits, corrected } = S.find(index(pageCards), query, { limit: 200 });
   const by = (kind, n) => hits.filter((h) => h.doc.kind === kind).slice(0, n).map((h) => ({ ...h.doc.item, _cover: h.cover }));
-  return { songs: by("song", 20), playlists: by("playlist", 16), albums: by("album", 12), genres: by("genre", 6), corrected };
+  // a numbered series ("Absolute Music 1" … 60) scores alike: those come whole and in their own order, 1 2 3 … 10 11
+  const playlists = by("playlist", 80).map((c, i) => ({ c, i, s: hits.find((h) => h.doc.item.id === c.id)?.score || 0 }));
+  let g = 0, first = null; // runs of hits that score within a tenth of the run's first
+  for (const p of playlists) {
+    if (!first || p.c._cover !== first.c._cover || Math.abs(p.s - first.s) > 0.1 * first.s) { first = p; g++; }
+    p.g = g;
+  }
+  playlists.sort((a, b) => a.g - b.g || NATURAL.compare(a.c.title, b.c.title) || a.i - b.i);
+  return { songs: by("song", 20), playlists: playlists.map((p) => p.c), albums: by("album", 12), genres: by("genre", 6), corrected };
 }
 
 /**
