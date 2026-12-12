@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.media3.common.Player
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -100,7 +101,7 @@ fun Tabs(ui: Ui, route: String) {
     Row(Modifier.fillMaxWidth().background(Color.Black)) {
         for ((to, label) in listOf("home" to "Home", "search" to "Search", "browse" to "Browse", "library" to "Library")) {
             val on = when (to) {
-                "library" -> route == "library" || route == "liked" || route.startsWith("mine/")
+                "library" -> route == "library" || route == "liked" || route == "disliked" || route.startsWith("mine/")
                 "browse" -> route == "browse" || route.startsWith("genre/")
                 else -> route == to
             }
@@ -145,6 +146,13 @@ fun PlayerPage(ui: Ui) {
                     OutlinedButton({ ui.lib.toggleLike(song) }) { Text(if (liked) "♥  Liked" else "♡  Like", color = if (liked) Green else Color.White) }
                     OutlinedButton({ ui.radio(song) }) { Text("Start radio", color = Color.White) }
                 }
+                if (song != null) Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val rep = player.repeat
+                    OutlinedButton({ player.cycleRepeat() }) {
+                        Text(when (rep) { Player.REPEAT_MODE_ALL -> "↻  Repeat all"; Player.REPEAT_MODE_ONE -> "↻  Repeat song"; else -> "↻  Repeat" }, color = if (rep == Player.REPEAT_MODE_OFF) Color.White else Green)
+                    }
+                    OutlinedButton({ ui.dislike(song) }) { Text("👎  Dislike", color = Color.White) }
+                }
             }
         }
         item { Section("Queue") }
@@ -183,6 +191,7 @@ fun SongMenu(ui: Ui, m: Menu) {
             Item("Add to queue") { ui.player.enqueue(s); close() }
             Item("Start radio") { ui.radio(s); close() }
             Item(if (ui.lib.liked(s.id)) "♥  Remove like" else "♡  Like") { ui.lib.toggleLike(s); close() }
+            Item(if (ui.lib.disliked(s.id)) "Remove dislike" else "👎  Dislike") { ui.dislike(s); close() }
             Item("Add to playlist") { picking = true }
             if (m.from != null) Item("Remove from this playlist", MaterialTheme.colorScheme.error) { ui.lib.remove(m.from, s.id); close() }
             if (s.artistId.isNotEmpty()) Item("Go to artist") { close(); ui.nav.navigate("artist/${s.artistId}") }
@@ -216,6 +225,7 @@ fun LibraryPage(ui: Ui) {
     LazyColumn {
         item { Section("Library") }
         item { Line("♥  Liked songs", count(ui.lib.likes.size)) { ui.nav.navigate("liked") } }
+        if (ui.lib.dislikes.isNotEmpty()) item { Line("👎  Disliked songs", count(ui.lib.dislikes.size) + ", never played from a queue or a radio") { ui.nav.navigate("disliked") } }
         item {
             Row(verticalAlignment = Alignment.Bottom) {
                 Section("Playlists")

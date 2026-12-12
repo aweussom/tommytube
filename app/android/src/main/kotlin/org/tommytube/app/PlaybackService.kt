@@ -31,6 +31,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.tommytube.core.Music
 import org.tommytube.core.Song
 import java.io.IOException
 
@@ -60,7 +61,7 @@ class PlaybackService : MediaSessionService() {
         // too little in the catalogue: YouTube Music's radio, for a list from a song by the artist it has most of
         val top = Mix.weights(songs).maxByOrNull { it.value }?.key
         val seed = (if (list) songs.filter { it.artistId == top }.randomOrNull() else null) ?: songs.last()
-        return try { mix + app.yt.radio(seed.id) } catch (e: Exception) { mix.ifEmpty { null } }
+        return try { mix + Music.unasked(app.yt.radio(seed.id)) } catch (e: Exception) { mix.ifEmpty { null } }
     }
 
     private fun queue() = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toSong() }
@@ -68,7 +69,8 @@ class PlaybackService : MediaSessionService() {
     private fun add(more: List<Song>, start: Boolean) {
         val have = queue().mapTo(HashSet()) { it.id }
         val n = player.mediaItemCount
-        player.addMediaItems(more.filter { have.add(it.id) }.map { it.toItem() })
+        val lib = (application as App).library
+        player.addMediaItems(more.filter { have.add(it.id) && !lib.disliked(it.id) }.map { it.toItem() })
         if (start && player.mediaItemCount > n) { player.seekTo(n, 0); player.prepare(); player.play() }
     }
 
@@ -154,6 +156,11 @@ class PlaybackService : MediaSessionService() {
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                 val id = item?.mediaId ?: return
                 Ask.clear(); offer = false
+                // a disliked song is passed by when the queue comes to it (not when it was picked itself)
+                if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && player.hasNextMediaItem() && (application as App).library.disliked(id)) {
+                    player.seekToNextMediaItem()
+                    return
+                }
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK || reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) touched = SystemClock.elapsedRealtime()
                 if (player.hasNextMediaItem()) { radioFor = ""; spare = null; holding = false; return }
                 if (id == radioFor) return

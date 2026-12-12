@@ -73,6 +73,7 @@ import org.tommytube.core.Card
 import org.tommytube.core.Collection
 import org.tommytube.core.SearchCards
 import org.tommytube.core.Shelf
+import org.tommytube.core.Music
 import org.tommytube.core.Song
 import org.tommytube.core.Yt
 
@@ -99,7 +100,12 @@ class Menu(val song: Song, val from: String?)
 class Ui(val player: PlayerUi, val lib: Library, val catalog: Catalog, val yt: Yt, val nav: NavController, val scope: CoroutineScope) {
     var menu by mutableStateOf<Menu?>(null)
     val search = SearchState()
-    fun radio(s: Song) { scope.launch { runCatching { yt.radio(s.id) }.onSuccess { player.radio(s, it) } } }
+    fun radio(s: Song) { scope.launch { runCatching { Music.unasked(yt.radio(s.id)) }.onSuccess { player.radio(s, it.filter { x -> !lib.disliked(x.id) }) } } }
+    /** 👎: never again from a queue or a radio; the song playing now gives way to the next */
+    fun dislike(s: Song) {
+        lib.toggleDislike(s)
+        if (lib.disliked(s.id) && player.id == s.id) player.next()
+    }
 }
 val LocalUi = staticCompositionLocalOf<Ui> { error("no Ui") }
 
@@ -123,6 +129,7 @@ fun Root(player: PlayerUi, app: App) {
                 composable("player") { PlayerPage(ui) }
                 composable("library") { LibraryPage(ui) }
                 composable("liked") { SongsPage(ui, "Liked songs", ui.lib.likes, null) }
+                composable("disliked") { SongsPage(ui, "Disliked songs", ui.lib.dislikes, null) }
                 composable("mine/{id}") { e -> ui.lib.playlists.firstOrNull { it.id == e.arguments?.getString("id") }?.let { SongsPage(ui, it.name, it.songs, it.id) } }
             }
             AskBar()
@@ -343,7 +350,7 @@ fun CollectionView(a: Collection, arts: List<String>, player: PlayerUi, nav: Nav
 fun ArtistPage(id: String, player: PlayerUi, nav: NavController) {
     val yt = yt()
     val scope = rememberCoroutineScope()
-    fun playList(list: String) { scope.launch { runCatching { yt.radio(list = list) }.onSuccess { if (it.isNotEmpty()) player.play(it, 0) } } }
+    fun playList(list: String) { scope.launch { runCatching { Music.unasked(yt.radio(list = list)) }.onSuccess { if (it.isNotEmpty()) player.play(it, 0, round = false) } } }
     Column {
         Back(nav)
         Loaded(id, { yt.artist(id) }) { a ->

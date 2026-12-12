@@ -6,11 +6,23 @@ import kotlinx.serialization.json.JsonElement
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MusicTest {
     private fun fx(n: String): JsonElement =
         Json.parseToJsonElement(File(System.getProperty("fixtures"), "$n.json").readText(Charsets.UTF_8))
+
+    @Test fun `live is told by brackets, a dash or the album, not by the word in a title`() {
+        fun live(title: String, album: String = "") = Music.isLive(Song("x", title, album = album))
+        assertTrue(live("Pride and Joy (Live at Montreux)"))
+        assertTrue(live("Texas Flood - Live"))
+        assertTrue(live("Lenny", "Live at Carnegie Hall"))
+        assertTrue(live("Layla", "Unplugged"))
+        assertFalse(live("Live and Let Die", "Band on the Run"))
+        assertFalse(live("Live Forever", "Definitely Maybe"))
+        assertFalse(live("Pride and Joy", "Texas Flood"))
+    }
 
     @Test fun secs() {
         assertEquals(226, Music.secs("3:46"))

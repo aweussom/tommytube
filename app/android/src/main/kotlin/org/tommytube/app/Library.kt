@@ -19,15 +19,18 @@ class Library(private val file: File) {
         private set
     var playlists by mutableStateOf(emptyList<Playlist>())
         private set
+    /** never played from a queue or a radio (as on the page); newest first */
+    var dislikes by mutableStateOf(emptyList<Song>())
+        private set
 
     init {
         runCatching { json.decodeFromString(LibraryData.serializer(), file.readText(Charsets.UTF_8)) }
-            .onSuccess { likes = it.likes; playlists = it.playlists }
+            .onSuccess { likes = it.likes; playlists = it.playlists; dislikes = it.dislikes }
     }
 
     // written beside the file and renamed, so a crash mid-write can't leave half a library
     private fun save() {
-        val text = json.encodeToString(LibraryData.serializer(), LibraryData(likes, playlists))
+        val text = json.encodeToString(LibraryData.serializer(), LibraryData(likes, playlists, dislikes))
         writer.execute {
             val tmp = File(file.path + ".tmp")
             tmp.writeText(text, Charsets.UTF_8)
@@ -36,7 +39,17 @@ class Library(private val file: File) {
     }
 
     fun liked(id: String) = likes.any { it.id == id }
-    fun toggleLike(s: Song) { likes = if (liked(s.id)) likes.filter { it.id != s.id } else listOf(s) + likes; save() }
+    fun toggleLike(s: Song) {
+        likes = if (liked(s.id)) likes.filter { it.id != s.id } else listOf(s) + likes
+        dislikes = dislikes.filter { it.id != s.id }
+        save()
+    }
+    fun disliked(id: String) = dislikes.any { it.id == id }
+    fun toggleDislike(s: Song) {
+        dislikes = if (disliked(s.id)) dislikes.filter { it.id != s.id } else listOf(s) + dislikes
+        likes = likes.filter { it.id != s.id }
+        save()
+    }
 
     fun create(name: String): Playlist {
         val p = Playlist("p" + System.currentTimeMillis().toString(36), name.trim())

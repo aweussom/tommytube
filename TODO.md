@@ -110,7 +110,11 @@
   and the genre pages. Not tried: mobile network, an hour with the screen locked, the app swiped away, Bluetooth
   and headset keys, a 403 on the file (the new lookup), deleting a playlist, seeking.
 - The player's volatile values (`PLAYERS` in `Yt.kt`) fetched from the server, so a YouTube change doesn't need a new APK.
-- Downloads to keep (offline), dislikes, the web page's saved lists, Norwegian radio stations (Radio Browser).
+- Built 2026-12-12, not yet seen on the phone: 👎 (a disliked song is passed by in a queue and never comes from a
+  radio or a mix; `Library.kt`), Repeat (all, one song; the player's own repeat mode), and nothing live or video
+  unasked (`Music.unasked`: radio, mixes, an artist's radio and shuffle; a song picked or in a list plays as it is).
+- Downloads to keep (offline), the web page's saved lists, the library's sync with the Pi (after the move to a
+  repository of its own), Norwegian radio stations (Radio Browser).
 - **Signing in with the listener's Google account, for Premium's better audio** (the owner has YouTube Premium
   Family, 2026-12-12). Signed out the app gets Opus ~130 kbit/s (itag 251) or AAC 128 (140); Premium is
   said to add AAC 256 (itag 141) and Opus 256 (774) on the YouTube Music clients (from memory, not looked up). To find out first: which player client

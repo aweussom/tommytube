@@ -19,7 +19,7 @@ object Mix {
         if (w.isEmpty()) return emptyList()
         val have = list.mapTo(HashSet()) { it.id }
         val out = ArrayList<Song>()
-        fun take(songs: List<Song>, most: Int) { for (s in songs) if (most > out.count { it.artistId == s.artistId } && have.add(s.id)) out += s }
+        fun take(songs: List<Song>, most: Int) { for (s in org.tommytube.core.Music.unasked(songs)) if (most > out.count { it.artistId == s.artistId } && have.add(s.id)) out += s }
         // the artists heard most first (at random among equals); each gets its share of the places, one at least
         val top = w.entries.shuffled().sortedByDescending { it.value }.take(OWN)
         val total = top.sumOf { it.value }

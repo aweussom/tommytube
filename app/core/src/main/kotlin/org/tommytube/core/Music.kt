@@ -208,6 +208,17 @@ object Music {
         )
     }
 
+    // "(Live)", "[Live at Wembley]", " - Live" in the title, or an album that is a concert; not "Live and Let Die"
+    private val LIVE_TITLE = Regex("""[(\[][^)\]]*\blive\b|\s[-–—]\s[^-–—]*\blive\b""", RegexOption.IGNORE_CASE)
+    private val LIVE_ALBUM = Regex("""[(\[][^)\]]*\blive\b|\blive\s+(at|in|from|on)\b|\blive$|\bunplugged\b|\bin concert\b""", RegexOption.IGNORE_CASE)
+    /** a concert recording, by its title or its album's */
+    fun isLive(s: Song) = LIVE_TITLE.containsMatchIn(s.title) || LIVE_ALBUM.containsMatchIn(s.album)
+    /**
+     * What may come unasked (radio, a mix): no videos and no concert recordings (the owner, 2026-12-12: never live,
+     * unless the song isn't there otherwise; what comes unasked is other songs, so there they are just left out).
+     */
+    fun unasked(songs: List<Song>) = songs.filter { !it.video && !isLive(it) }
+
     private val VIDEO_QUEUE = Regex("OMV|UGC")
     /** a watch queue (a song's radio, an artist's radio or shuffle) as songs; live streams (no length) left out */
     fun queue(d: JsonElement?): List<Song> {

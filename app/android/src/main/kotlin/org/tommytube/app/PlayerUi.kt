@@ -35,6 +35,8 @@ class PlayerUi : Player.Listener {
     var error by mutableStateOf("")
     var position by mutableLongStateOf(0)
     var duration by mutableLongStateOf(0)
+    /** Player.REPEAT_MODE_OFF, _ALL (the queue round and round) or _ONE (this song) */
+    var repeat by mutableStateOf(Player.REPEAT_MODE_OFF)
 
     fun connect(ctx: Context) {
         val f = MediaController.Builder(ctx, SessionToken(ctx, ComponentName(ctx, PlaybackService::class.java))).buildAsync()
@@ -72,6 +74,7 @@ class PlayerUi : Player.Listener {
         error = p.playerError?.cause?.message ?: p.playerError?.message ?: ""
         position = p.currentPosition
         duration = p.duration.coerceAtLeast(0)
+        repeat = p.repeatMode
     }
 
     /** play `songs` from the one at `index`; the rest are the queue */
@@ -94,6 +97,8 @@ class PlayerUi : Player.Listener {
     }
 
     fun next() { controller?.seekToNextMediaItem() }
+    /** off, the whole queue, this song, off… */
+    fun cycleRepeat() { controller?.run { repeatMode = when (repeatMode) { Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL; Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF } } }
     /** the start of this song, or the song before when it has only just begun */
     fun previous() { controller?.seekToPrevious() }
     fun seekTo(ms: Long) { controller?.seekTo(ms); position = ms }
