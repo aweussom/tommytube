@@ -236,6 +236,11 @@ fun LibraryPage(ui: Ui) {
         if (ui.lib.playlists.isEmpty()) item {
             Text("Hold a finger on a song to add it to a playlist.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        item {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val build = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
+            Text("Build $build", Modifier.padding(16.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
     if (naming) NameDialog({ naming = false }) { ui.lib.create(it) }
 }

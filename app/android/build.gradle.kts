@@ -15,7 +15,9 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = 1
-        versionName = "0.1"
+        // the commit it was built from (-dirty: with changes not committed) and when; shown at the foot of Library
+        versionName = providers.exec { commandLine("git", "describe", "--always", "--dirty") }.standardOutput.asText.get().trim() +
+            " · " + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
     }
     buildTypes {
         release {
