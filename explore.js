@@ -315,7 +315,8 @@ export async function applePlaylist(id) {
   loadCovers();
   const saved = savedList(id);
   if (saved) {
-    if (Date.now() - saved.at > LIST_FRESH && !jobs.has(id)) startJob(id, true).catch(() => {}); // fresh one for next time
+    // a fresh one for next time: when it is old, or kept from before the left-out songs were named
+    if ((Date.now() - saved.at > LIST_FRESH || !saved.missing) && !jobs.has(id)) startJob(id, true).catch(() => {});
     return { ...saved, pending: false };
   }
   const j = await (jobs.get(id) || startJob(id));
@@ -543,14 +544,12 @@ const NATURAL = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 export function localSearch(query, pageCards) {
   const { hits, corrected } = S.find(index(pageCards), query, { limit: 200 });
   const by = (kind, n) => hits.filter((h) => h.doc.kind === kind).slice(0, n).map((h) => ({ ...h.doc.item, _cover: h.cover }));
-  // a numbered series ("Absolute Music 1" … 60) scores alike: those come whole and in their own order, 1 2 3 … 10 11
-  const playlists = by("playlist", 80).map((c, i) => ({ c, i, s: hits.find((h) => h.doc.item.id === c.id)?.score || 0 }));
-  let g = 0, first = null; // runs of hits that score within a tenth of the run's first
-  for (const p of playlists) {
-    if (!first || p.c._cover !== first.c._cover || Math.abs(p.s - first.s) > 0.1 * first.s) { first = p; g++; }
-    p.g = g;
-  }
-  playlists.sort((a, b) => a.g - b.g || NATURAL.compare(a.c.title, b.c.title) || a.i - b.i);
+  // a numbered series ("Absolute Music 1" … 60) comes whole and in its own order (1 2 3 … 10 11), where its best
+  // hit stands: its members score a little apart (one is checked and has more text, the next not yet)
+  const playlists = by("playlist", 80).map((c, i) => ({ c, i, stem: `${c._cover}|${c.title.replace(/\d+/g, "#")}` }));
+  const at = new Map();
+  for (const p of playlists) if (!at.has(p.stem)) at.set(p.stem, p.i);
+  playlists.sort((a, b) => at.get(a.stem) - at.get(b.stem) || NATURAL.compare(a.c.title, b.c.title) || a.i - b.i);
   return { songs: by("song", 20), playlists: playlists.map((p) => p.c), albums: by("album", 12), genres: by("genre", 6), corrected };
 }
 
