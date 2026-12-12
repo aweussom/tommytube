@@ -170,5 +170,6 @@
   evening (scratch script, kept outside the repo): about 300 Swedish releases 1988–2016, 4,452 tracks, all but 23
   with a length; none from Norway. Mostly "Mr Music Hits" (about 185, monthly), then "Plus" (30), "Dansband" (12),
   "Country" (8) and the early numbered ones (about 23); a few listed twice under two spellings, and a dozen
-  unrelated titles to drop. Not in the server yet: which of the series to take is the owner's to say.
+  unrelated titles to drop. In the server since that night (genre page `mrmusic`): the numbered ones, Hits and
+  Country, 237 discs, 3,318 tracks (the owner: not Plus, not Dansband). Not seen: how many of them were found.
 
