@@ -23,6 +23,7 @@ class App : Application() {
     lateinit var library: Library
     lateinit var catalog: Catalog
     lateinit var history: History
+    lateinit var searches: Searches
     lateinit var search: LocalSearch
 
     override fun onCreate() {
@@ -39,6 +40,7 @@ class App : Application() {
         )
         catalog = Catalog(this)
         history = History(this)
+        searches = Searches(java.io.File(filesDir, "searches.txt"))
         search = LocalSearch(catalog)
         // the catalogue that came with the app, then a newer file laid in the app's folder on the phone, if any
         kotlin.concurrent.thread {

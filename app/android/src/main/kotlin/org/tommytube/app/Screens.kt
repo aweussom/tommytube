@@ -59,6 +59,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.navigation.compose.currentBackStackEntryAsState
 import kotlinx.coroutines.CoroutineScope
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import kotlinx.coroutines.Dispatchers
@@ -143,6 +144,8 @@ fun Search(st: SearchState, player: PlayerUi, nav: NavController) {
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
+    // a search is remembered when it led somewhere: the search key, a song played, or a card opened (the screen left)
+    DisposableEffect(Unit) { onDispose { if (st.local.songs.isNotEmpty() || st.local.playlists.isNotEmpty() || st.local.artists.isNotEmpty() || st.local.genres.isNotEmpty()) app.searches.add(st.query) } }
     // as it is typed: the phone's own index, after a short breath so a fast typist isn't searched letter by letter
     LaunchedEffect(st.query, app.search.of) {
         val q = st.query
@@ -155,6 +158,7 @@ fun Search(st: SearchState, player: PlayerUi, nav: NavController) {
         val q = st.query.trim()
         if (q.isEmpty() || st.busy) return
         keyboard?.hide()
+        app.searches.add(q)
         st.busy = true; st.failed = ""
         scope.launch {
             try {
@@ -190,6 +194,16 @@ fun Search(st: SearchState, player: PlayerUi, nav: NavController) {
         if (st.failed.isNotEmpty()) Text(st.failed, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
         if (local.corrected.isNotEmpty()) Text("Showing results for “${local.corrected}”", Modifier.padding(horizontal = 16.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn {
+            // an empty box: the earlier searches, a tap searches again, ✕ forgets one
+            if (st.query.isBlank() && app.searches.list.isNotEmpty()) {
+                item { Section("Recent searches") }
+                items(app.searches.list, key = { it }) { q ->
+                    Row(Modifier.fillMaxWidth().clickable { st.query = q }.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(q, Modifier.weight(1f), fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        TextButton({ app.searches.remove(q) }) { Text("✕", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp) }
+                    }
+                }
+            }
             if (local.genres.isNotEmpty()) item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(local.genres) { g -> OutlinedButton({ nav.navigate("genre/${g.id}") }) { Text(g.title, color = Color.White) } }
@@ -199,7 +213,7 @@ fun Search(st: SearchState, player: PlayerUi, nav: NavController) {
             if (local.playlists.isNotEmpty()) item { ShelfRow(Shelf("Playlists", local.playlists), player, nav) }
             if (more && st.cards.albums.isNotEmpty()) item { ShelfRow(Shelf("Albums", st.cards.albums.take(10)), player, nav) }
             if (songs.isNotEmpty()) item { Section("Songs") }
-            itemsIndexed(songs) { i, s -> SongRow(s, s.id == player.id) { player.play(songs, i) } }
+            itemsIndexed(songs) { i, s -> SongRow(s, s.id == player.id) { app.searches.add(st.query); player.play(songs, i) } }
             if (more && st.cards.playlists.isNotEmpty()) item { ShelfRow(Shelf("More playlists", st.cards.playlists.take(10)), player, nav) }
             if (!more && st.query.isNotBlank() && !st.busy) item {
                 TextButton({ search() }, Modifier.padding(8.dp)) { Text("Search everything for “${st.query.trim()}”") }

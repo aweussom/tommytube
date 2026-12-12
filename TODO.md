@@ -111,9 +111,8 @@
 
 - Android's backup of the library and the history is switched on, not yet seen to restore (reinstall, or
   `adb shell bmgr backupnow org.tommytube.app`). Sync with the Pi's library (`public/library.js`) is a separate question.
-- **The search index takes 12.4 s to build on a Galaxy S22** (152,511 entries, 2026-12-12, before the folding lost
-  its regular expressions: measure again). Until it is built, typing finds nothing. If still slow: keep it on disk,
-  or ship it built.
+- The search index is built at start (3.2 s on a Galaxy S22, 152,511 entries, 2026-12-12); until then typing
+  finds nothing. Left so (the owner: a newly fetched catalogue needs it built anyway).
 - Not tried on a phone: mobile network, an hour with the screen locked, the app swiped away, Bluetooth and
   headset keys, a 403 on the file (the new lookup), Browse and the genre pages, deleting a playlist, seeking.
 - The player's volatile values (`PLAYERS` in `Yt.kt`) fetched from the server, so a YouTube change doesn't need a new APK.
