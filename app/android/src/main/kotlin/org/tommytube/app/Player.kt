@@ -84,9 +84,13 @@ fun NowBar(ui: Ui) {
 @Composable
 fun Tabs(ui: Ui, route: String) {
     Row(Modifier.fillMaxWidth().background(Color.Black)) {
-        for ((to, label) in listOf("search" to "Search", "library" to "Library")) {
-            val on = if (to == "library") route == "library" || route == "liked" || route.startsWith("mine/") else route == "search"
-            TextButton({ ui.nav.navigate(to) { popUpTo("search"); launchSingleTop = true } }, Modifier.weight(1f)) {
+        for ((to, label) in listOf("home" to "Home", "search" to "Search", "browse" to "Browse", "library" to "Library")) {
+            val on = when (to) {
+                "library" -> route == "library" || route == "liked" || route.startsWith("mine/")
+                "browse" -> route == "browse" || route.startsWith("genre/")
+                else -> route == to
+            }
+            TextButton({ ui.nav.navigate(to) { popUpTo("home"); launchSingleTop = true } }, Modifier.weight(1f)) {
                 Text(label, color = if (on) Green else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
             }
         }

@@ -18,6 +18,7 @@ class App : Application() {
     lateinit var yt: Yt
     lateinit var songs: Songs
     lateinit var library: Library
+    lateinit var catalog: Catalog
 
     override fun onCreate() {
         super.onCreate()
@@ -31,6 +32,9 @@ class App : Application() {
             log = { Log.i("tt", it) },
             onWall = { Log.w("tt", "wall: $it") },
         )
+        catalog = Catalog(this)
+        // a catalogue file laid in the app's folder on the phone is read in (until the app fetches its own)
+        getExternalFilesDir(null)?.let { dir -> kotlin.concurrent.thread { runCatching { catalog.importIfNew(File(dir, "catalog.ndjson.gz")) }.onFailure { Log.w("tt", "catalog: $it") } } }
         library = Library(File(filesDir, "library.json"))
         songs = Songs(File(cacheDir, "songs"), yt, client) { Log.i("tt", it) }
     }

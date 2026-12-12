@@ -52,6 +52,11 @@ Read `TODONT.md` before proposing anything structural.
   `yt.js` or `music.js` goes there too. `android/` is the app (Compose, Media3): `PlaybackService` owns the queue
   and fetches each song whole to a file (`Songs.kt`). Build: `JAVA_HOME` = Android Studio's `jbr`,
   `./gradlew :android:assembleRelease`. React Native was tried first (TODONT).
+  **The catalogue** (home, genres, the checked playlists with their songs) comes from this server: `catalog.js`
+  writes `catalog.ndjson.gz` from the database (run like the seed, in a one-off container; 16.6 MB on 2026-12-12,
+  not in git), and the app reads it into a SQLite database of its own (`Catalog.kt`; 113k lines in 2 s on a
+  Galaxy S22). Until it is published somewhere the app can fetch it, it is laid on the phone by hand:
+  `adb push catalog.ndjson.gz /sdcard/Android/data/org.tommytube.app/files/`, then start the app again.
 - `check.js`: the live check. Run it on the Pi after any change to `yt.js` or `music.js`.
 
 ## Invariants (each one measured, 2026-12-01, from radio-ai-9)

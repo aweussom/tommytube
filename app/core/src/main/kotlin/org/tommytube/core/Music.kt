@@ -13,10 +13,22 @@ data class Song(
 
 /** kind: "album" | "single" | "artist" | "playlist" | "video" (a video's id is a video id, any other a browse id) */
 @Serializable
-data class Card(val id: String, val kind: String, val title: String, val sub: String = "", val art: String = "")
+data class Card(
+    val id: String, val kind: String, val title: String, val sub: String = "", val art: String = "",
+    /** a catalogue playlist's cover: four of its songs' covers */
+    val arts: List<String> = emptyList(),
+)
 
 @Serializable
 data class Shelf(val title: String, val items: List<Card>)
+
+/** a page of the catalogue: home, or a genre (which has a name and maybe songs) */
+@Serializable
+data class Page(val name: String = "", val songs: List<Song> = emptyList(), val shelves: List<Shelf> = emptyList())
+
+/** a family of genres; a genre is [id, label] */
+@Serializable
+data class Family(val id: String, val name: String, val genres: List<List<String>> = emptyList())
 
 data class SearchCards(val artists: List<Card>, val albums: List<Card>, val playlists: List<Card>)
 

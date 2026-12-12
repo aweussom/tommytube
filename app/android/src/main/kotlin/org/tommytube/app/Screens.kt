@@ -62,6 +62,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import org.tommytube.core.Card
+import org.tommytube.core.Collection
 import org.tommytube.core.SearchCards
 import org.tommytube.core.Shelf
 import org.tommytube.core.Song
@@ -95,10 +96,14 @@ fun Root(player: PlayerUi, app: App) {
     val scope = rememberCoroutineScope()
     val ui = remember { Ui(player, app.library, app.yt, nav, scope) }
     val search = remember { SearchState() }
-    val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: "search"
+    val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: "home"
     CompositionLocalProvider(LocalUi provides ui) {
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-            NavHost(nav, "search", Modifier.weight(1f)) {
+            NavHost(nav, "home", Modifier.weight(1f)) {
+                composable("home") { HomePage(ui, app.catalog) }
+                composable("browse") { BrowsePage(ui, app.catalog) }
+                composable("genre/{id}") { GenrePage(ui, app.catalog, it.arguments?.getString("id") ?: "") }
+                composable("list/{id}") { ListPage(ui, app.catalog, it.arguments?.getString("id") ?: "") }
                 composable("search") { Search(search, player, nav) }
                 composable("album/{id}") { CollectionPage(it.arguments?.getString("id") ?: "", player, nav) }
                 composable("artist/{id}") { ArtistPage(it.arguments?.getString("id") ?: "", player, nav) }
@@ -116,6 +121,7 @@ fun Root(player: PlayerUi, app: App) {
 
 private fun open(nav: NavController, c: Card, player: PlayerUi) = when (c.kind) {
     "artist" -> nav.navigate("artist/${c.id}")
+    "playlist" if c.id.startsWith("pl.") -> nav.navigate("list/${c.id}") // one of the catalogue's
     "video" -> player.play(listOf(Song(c.id, c.title, c.sub, art = c.art)), 0)
     else -> nav.navigate("album/${c.id}")
 }
@@ -175,7 +181,8 @@ fun ShelfRow(shelf: Shelf, player: PlayerUi, nav: NavController) {
         LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(shelf.items) { c ->
                 Column(Modifier.width(132.dp).clickable { open(nav, c, player) }) {
-                    AsyncImage(c.art.ifEmpty { null }, null, Modifier.size(132.dp)
+                    if (c.arts.size >= 4) Mosaic(c.arts, 132)
+                    else AsyncImage(c.art.ifEmpty { null }, null, Modifier.size(132.dp)
                         .clip(if (c.kind == "artist") CircleShape else RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
                         contentScale = ContentScale.Crop)
                     Text(c.title, Modifier.padding(top = 6.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 14.sp, lineHeight = 18.sp)
@@ -208,24 +215,37 @@ fun CollectionPage(id: String, player: PlayerUi, nav: NavController) {
     val yt = yt()
     Column {
         Back(nav)
-        Loaded(id, { yt.collection(id) }) { a ->
-            LazyColumn {
-                item {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        AsyncImage(a.art.ifEmpty { null }, null, Modifier.size(220.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
-                        Text(a.title, Modifier.padding(top = 14.dp), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        if (a.artist.isNotEmpty()) Text(a.artist, Modifier.clickable(enabled = a.artistId.isNotEmpty()) { nav.navigate("artist/${a.artistId}") }.padding(4.dp),
-                            color = if (a.artistId.isNotEmpty()) Green else MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(listOf(a.sub, a.info).filter { it.isNotEmpty() }.joinToString(" • "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (a.songs.isNotEmpty()) Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Button({ player.play(a.songs, 0) }) { Text("▶  Play") }
-                            OutlinedButton({ player.play(a.songs.shuffled(), 0) }) { Text("Shuffle") }
-                        }
-                    }
+        Loaded(id, { yt.collection(id) }) { CollectionView(it, emptyList(), player, nav) }
+    }
+}
+
+/** four covers as one square */
+@Composable
+fun Mosaic(arts: List<String>, dp: Int) {
+    Column(Modifier.size(dp.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+        for (r in 0..1) Row { for (c in 0..1) AsyncImage(arts[r * 2 + c], null, Modifier.size((dp / 2).dp), contentScale = ContentScale.Crop) }
+    }
+}
+
+/** an album or a playlist; `arts`: a catalogue playlist's four covers */
+@Composable
+fun CollectionView(a: Collection, arts: List<String>, player: PlayerUi, nav: NavController) {
+    LazyColumn {
+        item {
+            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (arts.size >= 4) Mosaic(arts, 220)
+                else AsyncImage(a.art.ifEmpty { null }, null, Modifier.size(220.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
+                Text(a.title, Modifier.padding(top = 14.dp), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                if (a.artist.isNotEmpty()) Text(a.artist, Modifier.clickable(enabled = a.artistId.isNotEmpty()) { nav.navigate("artist/${a.artistId}") }.padding(4.dp),
+                    color = if (a.artistId.isNotEmpty()) Green else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(listOf(a.sub, a.info).filter { it.isNotEmpty() }.joinToString(" • "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (a.songs.isNotEmpty()) Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button({ player.play(a.songs, 0) }) { Text("▶  Play") }
+                    OutlinedButton({ player.play(a.songs.shuffled(), 0) }) { Text("Shuffle") }
                 }
-                itemsIndexed(a.songs) { i, s -> SongRow(s, s.id == player.id) { player.play(a.songs, i) } }
             }
         }
+        itemsIndexed(a.songs) { i, s -> SongRow(s, s.id == player.id) { player.play(a.songs, i) } }
     }
 }
 
