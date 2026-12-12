@@ -8,6 +8,7 @@ import * as A from "./apple.js";
 import * as match from "./match.js";
 import * as S from "./search.js";
 import * as seed from "./seed.js";
+import * as C from "./compilations.js";
 import * as db from "./db.js";
 import { FAMILIES, GENRES } from "./public/genres.js";
 
@@ -98,7 +99,7 @@ export async function genre(id) {
   const yPlay = ys.filter((s) => keep(s) && /playlist/i.test(s.title));
   const songs = ys.find((s) => s.songs.length)?.songs || [];
   const albums = ys.find((s) => /album/i.test(s.title));
-  const shelves = [];
+  const shelves = C.shelves(id); // the old compilations (compilations.js), where this is their page
   if (apl.length) {
     shelves.push(...apl);
     // YouTube Music's own playlists only after Apple's, and only when Apple's are few
@@ -216,7 +217,7 @@ async function lookUp(t, job = null) {
     // a row without its artist: the song's own watch page says who it is
     for (const u of s ? [] : match.unsure(t, songs)) {
       const q = m.queue(await slot(() => yt.call("next", { videoId: u.id }, { music: true })))[0];
-      if (q?.id === u.id && match.same(t, { ...u, artist: q.artist, artistId: q.artistId, album: u.album || q.album, albumId: u.albumId || q.albumId })) {
+      if (q?.id === u.id && match.same(t, { ...u, artist: q.artist, artistId: q.artistId, album: u.album || q.album, albumId: u.albumId || q.albumId }, !!t.loose)) {
         s = { ...u, artist: q.artist, artistId: q.artistId, album: u.album || q.album, albumId: u.albumId || q.albumId };
         break;
       }
@@ -279,7 +280,8 @@ function view(j) {
 /** read the playlist and check every song; when done it's kept on disk and its cover set */
 function startJob(id, bg = false) {
   const p = (async () => {
-    const head = A.playlist(await apple(`playlist/x/${id}`), id);
+    const head = C.ID.test(id) ? C.playlist(id) : A.playlist(await apple(`playlist/x/${id}`), id);
+    if (!head) throw new yt.YtError("no such playlist", 404);
     const j = { at: Date.now(), head, res: [], done: 0, bg };
     j.finished = Promise.all(head.tracks.map((t, i) => lookUp(t, j).then((s) => { j.res[i] = s; j.done++; }))).then(() => {
       // lookups that failed (YouTube out of reach, a wall) or a playlist read as empty say nothing about its songs:
@@ -363,7 +365,7 @@ export function dress(data, first = true) {
 export function dressCards(items, first = true) {
   loadCovers();
   return items.map((c) => {
-    if (c.kind !== "playlist" || !/^pl\./.test(c.id)) return c;
+    if (c.kind !== "playlist" || !/^(pl|cd)\./.test(c.id)) return c;
     const arts = coverOf(c.id);
     if (!arts) want(c.id, first);
     return arts ? { ...c, arts } : c;

@@ -15,10 +15,13 @@ const names = (s) => String(s || "").split(/,|&|\band\b|\bx\b|\bfeat\.?|\bft\.?|
 const VERSION = /\b(live|remix|mix|acoustic|instrumental|karaoke|sped up|slowed|reverb|cover|demo)\b/g;
 const versions = (s) => new Set(String(s || "").toLowerCase().match(VERSION) || []);
 
-/** title and length agree and neither is another version: the same recording if the artist agrees too */
-export function alike(t, s) {
-  if (!s || s.video || !s.len || !t.len) return false;
-  if (Math.abs(s.len - t.len) > Math.max(4, t.len * 0.03)) return false;
+/**
+ * title and length agree and neither is another version: the same recording if the artist agrees too.
+ * anyLen: the length isn't asked about (a compilation's track list that doesn't give one; see pick).
+ */
+export function alike(t, s, anyLen = false) {
+  if (!s || s.video || !s.len) return false;
+  if (!anyLen && (!t.len || Math.abs(s.len - t.len) > Math.max(4, t.len * 0.03))) return false;
   const tt = norm(t.title), st = norm(s.title);
   if (!tt || !st || !(tt === st || st.startsWith(tt + " ") || tt.startsWith(st + " "))) return false;
   const tv = versions(t.title), sv = versions(s.title);
@@ -26,20 +29,26 @@ export function alike(t, s) {
 }
 
 /** t: { title, artist, len } from elsewhere; s: a YouTube Music song */
-export function same(t, s) {
-  if (!alike(t, s)) return false;
+export function same(t, s, anyLen = false) {
+  if (!alike(t, s, anyLen)) return false;
   const ta = names(t.artist), sa = names(s.artist);
   return ta.some((a) => sa.some((b) => a === b || a.includes(b) || b.includes(a)));
 }
 
-/** the first of YouTube Music's top answers that is the same recording, or null */
+/**
+ * The first of YouTube Music's top answers that is the same recording, or null.
+ * A track marked `loose` (the owner, 2026-12-12: only the old compilations, whose track lists often lack the
+ * length or have it from another pressing) also takes the first answer where artist and title agree and neither is
+ * another version, when none agrees on the length too. Another mix of the same song can slip through that way.
+ */
 export function pick(t, songs) {
-  return (songs || []).slice(0, 6).find((s) => same(t, s)) || null;
+  const top = (songs || []).slice(0, 6);
+  return top.find((s) => same(t, s)) || (t.loose && top.find((s) => same(t, s, true))) || null;
 }
 
 /** answers that would be the same recording but carry no artist (search rows sometimes don't): ask about these */
 export function unsure(t, songs) {
-  return (songs || []).slice(0, 6).filter((s) => !s.artist && alike(t, s)).slice(0, 2);
+  return (songs || []).slice(0, 6).filter((s) => !s.artist && alike(t, s, !!t.loose)).slice(0, 2);
 }
 
 /** one of a's artists is one of b's ("Odd Nordstoga" ~ "Odd Nordstoga, Sigrid Moldestad") */
@@ -76,4 +85,4 @@ export function oneEach(songs) {
 }
 
 /** a key for remembering a lookup */
-export const key = (t) => `${norm(t.artist)}|${norm(t.title)}|${Math.round((t.len || 0) / 5)}`;
+export const key = (t) => `${norm(t.artist)}|${norm(t.title)}|${Math.round((t.len || 0) / 5)}${t.loose ? "|loose" : ""}`;

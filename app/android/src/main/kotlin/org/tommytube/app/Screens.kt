@@ -132,7 +132,7 @@ fun Root(player: PlayerUi, app: App) {
 
 private fun open(nav: NavController, c: Card, player: PlayerUi) = when (c.kind) {
     "artist" -> nav.navigate("artist/${c.id}")
-    "playlist" if c.id.startsWith("pl.") -> nav.navigate("list/${c.id}") // one of the catalogue's
+    "playlist" if c.id.startsWith("pl.") || c.id.startsWith("cd.") -> nav.navigate("list/${c.id}") // one of the catalogue's
     "video" -> player.play(listOf(Song(c.id, c.title, c.sub, art = c.art)), 0)
     else -> nav.navigate("album/${c.id}")
 }
