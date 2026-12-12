@@ -6,6 +6,7 @@ import * as yt from "./yt.js";
 import * as m from "./music.js";
 import * as ex from "./explore.js";
 import * as match from "./match.js";
+import * as search from "./search.js";
 import * as notify from "./notify.js";
 import * as db from "./db.js";
 import { Hono } from "hono";
@@ -231,10 +232,15 @@ function mergeSearch(query, y, mine) {
   mine.songs.filter(full).forEach(add);
   if (songs.length < 10) mine.songs.forEach(add);
   const once = (list) => { const seen = new Set(); return list.filter((c) => !seen.has(c.id) && seen.add(c.id)).map(plain); };
+  // a compilation of ours ("Absolute Music 7"): YouTube's playlists of the same name go, spelled a little
+  // differently too ("Absolutt Music 7"); the number must be the same
+  const name = (c) => { const w = match.norm(c.title).split(" "); return [w.filter((x) => /\D/.test(x)).join(""), w.filter((x) => !/\D/.test(x)).join(" ")]; };
+  const ours = mine.playlists.filter((c) => c.id.startsWith("cd.")).map(name);
+  const copy = (c) => { const [a, n] = name(c); return ours.some(([b, k]) => k === n && search.distance(a, b, 2) <= 2); };
   return {
     query, corrected: mine.corrected, genres: mine.genres.filter(full).map(plain), songs, artists: y.artists,
     albums: once([...y.albums, ...mine.albums.filter(full)]).slice(0, 16),
-    playlists: ex.dressCards(once([...mine.playlists.filter(full), ...y.playlists, ...mine.playlists]).slice(0, 80)),
+    playlists: ex.dressCards(once([...mine.playlists.filter(full), ...y.playlists.filter((c) => !copy(c)), ...mine.playlists]).slice(0, 80)),
   };
 }
 
