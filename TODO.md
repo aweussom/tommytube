@@ -127,8 +127,9 @@
   lock screen's play button). A list played round stops, and so does radio left untouched for 3 h; what would
   follow is fetched while the last song plays and kept back (`spare` in `PlaybackService`), and Play (lock screen,
   headset, the app; a `ForwardingPlayer` in front of the session) starts it. The app's screen says so in a bar
-  (`Ask.kt`), with no time limit now. Seen by the owner the same day: a four-song list ended, Play started the radio
-  (another song by the list's artist). Not known: how long Android keeps the stopped
+  (`Ask.kt`), with no time limit now. When the list ends the player moves to the
+  radio's first song and waits there, so the lock screen shows what Play starts. Seen by the owner the same day:
+  the list went round, the radio's first song stood in the display, Play started it. Not known: how long Android keeps the stopped
   service and its notification; once it is gone, so is the play button. The page has none of this.
 - **The radio after a list is made from the list** (`Mix.kt`, the app, 2026-12-12): 40 songs from the phone's
   catalogue, 24 by the list's artists (shared out by how many songs each has in it), the rest by other artists
