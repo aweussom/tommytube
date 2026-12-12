@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -147,6 +148,7 @@ fun SongMenu(ui: Ui, m: Menu) {
     var picking by remember { mutableStateOf(false) } // choosing a playlist
     var naming by remember { mutableStateOf(false) }
     val close = { ui.menu = null }
+    val genre by produceState("", s.id) { value = withContext(Dispatchers.IO) { runCatching { ui.catalog.genreOf(s) }.getOrDefault("") } }
     ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.surfaceVariant) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(s.art, 48)
@@ -159,8 +161,12 @@ fun SongMenu(ui: Ui, m: Menu) {
             Text(label, Modifier.fillMaxWidth().clickable(onClick = act).padding(horizontal = 20.dp, vertical = 14.dp), color = color, fontSize = 16.sp)
         }
         if (picking) {
+            // the song's genre as a playlist of its own: the listener's playlist of that name if there is one
+            // (it comes first), else a row that makes it
+            val mine = ui.lib.playlists.firstOrNull { genre.isNotEmpty() && it.name.equals(genre, ignoreCase = true) }
             Item("＋  New playlist") { naming = true }
-            for (p in ui.lib.playlists) Item(p.name) { ui.lib.add(p.id, s); close() }
+            if (genre.isNotEmpty() && mine == null) Item("＋  $genre", Green) { ui.lib.add(ui.lib.create(genre).id, s); close() }
+            for (p in listOfNotNull(mine) + ui.lib.playlists.filter { it != mine }) Item(p.name, if (p == mine) Green else Color.White) { ui.lib.add(p.id, s); close() }
         } else {
             Item("Play next") { ui.player.playNext(s); close() }
             Item("Add to queue") { ui.player.enqueue(s); close() }
@@ -172,15 +178,12 @@ fun SongMenu(ui: Ui, m: Menu) {
             if (s.albumId.isNotEmpty()) Item("Go to album") { close(); ui.nav.navigate("album/${s.albumId}") }
         }
     }
-    // the name suggested: the song's genre, when the catalogue knows one
-    if (naming) NameDialog({ naming = false }, { withContext(Dispatchers.IO) { runCatching { ui.catalog.genreOf(s) }.getOrDefault("") } }) { ui.lib.add(ui.lib.create(it).id, s); close() }
+    if (naming) NameDialog({ naming = false }) { ui.lib.add(ui.lib.create(it).id, s); close() }
 }
 
 @Composable
-fun NameDialog(dismiss: () -> Unit, suggest: (suspend () -> String)? = null, done: (String) -> Unit) {
+fun NameDialog(dismiss: () -> Unit, done: (String) -> Unit) {
     var name by remember { mutableStateOf("") }
-    // the suggestion arrives a moment later; it never replaces what has been typed
-    if (suggest != null) LaunchedEffect(Unit) { val s = suggest(); if (name.isEmpty()) name = s }
     AlertDialog(
         onDismissRequest = dismiss, title = { Text("New playlist") },
         text = { OutlinedTextField(name, { name = it }, singleLine = true, placeholder = { Text("Name") }) },
