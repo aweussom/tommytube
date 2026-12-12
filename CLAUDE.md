@@ -46,6 +46,12 @@ Read `TODONT.md` before proposing anything structural.
   A new page file must also be in `sw.js` `FILES` and the Caddyfile's `@open`; a changed Caddyfile needs
   `docker compose restart caddy` (a single-file mount doesn't follow `git pull`).
 - `notify.js`: mail to the owner by **nodemailer** over SMTP (Gmail by default; `deno task alert-test`); does nothing unless configured.
+- `app/` (branch `app`, to move to a repository of its own): **the Android app, plain Kotlin**, which plays
+  straight from YouTube on the phone, without the Pi. `core/` is `yt.js` and `music.js` translated (`Yt.kt`,
+  `Music.kt`; no Android, tested on the PC against the same `test/fixtures`: `./gradlew :core:test`); a fix in
+  `yt.js` or `music.js` goes there too. `android/` is the app (Compose, Media3): `PlaybackService` owns the queue
+  and fetches each song whole to a file (`Songs.kt`). Build: `JAVA_HOME` = Android Studio's `jbr`,
+  `./gradlew :android:assembleRelease`. React Native was tried first (TODONT).
 - `check.js`: the live check. Run it on the Pi after any change to `yt.js` or `music.js`.
 
 ## Invariants (each one measured, 2026-12-01, from radio-ai-9)

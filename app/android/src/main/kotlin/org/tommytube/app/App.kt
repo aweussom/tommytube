@@ -1,0 +1,46 @@
+// What lives as long as the process: the YouTube client and the song files, shared by the screens and the player.
+package org.tommytube.app
+
+import android.app.Application
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.tommytube.core.Http
+import org.tommytube.core.Yt
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+class App : Application() {
+    lateinit var yt: Yt
+    lateinit var songs: Songs
+
+    override fun onCreate() {
+        super.onCreate()
+        val prefs = getSharedPreferences("yt", MODE_PRIVATE)
+        val client = OkHttpClient()
+        yt = Yt(
+            OkHttp(client),
+            // the visitor identity is kept, as the server keeps its own: a new one for every start looks like a bot
+            visitor = prefs.getString("visitor", null),
+            onVisitor = { prefs.edit().putString("visitor", it).apply() },
+            log = { Log.i("tt", it) },
+            onWall = { Log.w("tt", "wall: $it") },
+        )
+        songs = Songs(File(cacheDir, "songs"), yt, client) { Log.i("tt", it) }
+    }
+}
+
+class OkHttp(private val client: OkHttpClient) : Http {
+    override suspend fun post(url: String, headers: Map<String, String>, body: String, timeoutMs: Long): Http.Response =
+        withContext(Dispatchers.IO) {
+            val req = Request.Builder().url(url).post(body.toRequestBody("application/json".toMediaType()))
+            for ((k, v) in headers) req.header(k, v)
+            client.newBuilder().callTimeout(timeoutMs, TimeUnit.MILLISECONDS).build().newCall(req.build()).execute().use {
+                Http.Response(it.code, it.body.string())
+            }
+        }
+}

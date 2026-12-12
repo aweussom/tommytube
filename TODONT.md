@@ -193,3 +193,16 @@ vacuum, and `autoVacuum: false`.
   directly in the New Architecture`, from its `MusicService.emit`). patch-package couldn't make the patch either
   (its own npm install fails under npm 12). Our module played at the first try: locked screen, the lock screen's
   song text and the media "next" key all worked on a Galaxy S22 (Android 16).
+
+## React Native for the app
+
+- **Tried:** the app as React Native 0.89, to share `yt.js` and `music.js` with the server unchanged (2026-12-12).
+  It played: search, player lookup, the file fetched, on with the screen locked.
+- **Verdict:** replaced the same day by plain Kotlin (`app/`: `core` for YouTube and the parsers, `android` for
+  the app, Jetpack Compose and Media3).
+- **Why not:** the player had to be Kotlin anyway (the entry above), and so would downloads, the catalogue and
+  Android Auto: React Native would only have drawn the screens. What comes after a song (the next one, its file,
+  a new lookup on a 403) must run with the app swiped away, and JavaScript stops there while the player goes on.
+  The shared code is about 1,500 lines of pure, tested logic, and translating it took an hour with the same saved
+  answers as tests (the owner: one codebase mattered in the old days; with today's harnesses it doesn't). The APK
+  went from 22 MB to 13 MB. The price: a fix to YouTube's moving parts is now made twice, in `yt.js` and `Yt.kt`.
