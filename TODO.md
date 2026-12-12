@@ -162,5 +162,11 @@
 
 ## The old compilations (`compilations.js`)
 
-- How many of the 1,110 tracks were found, and a look at what the loose rule let through.
+- Found by the evening of 2026-12-12: Absolute Music 857 of 1,110 tracks (60 albums), the children's 647 of 784
+  (31 of the 34 albums kept; three not yet). 24 of the kept albums were saved before the left-out songs were
+  named, so they show the count but no names until rechecked (opened, or the nightly crawl). Still to do: a look
+  at what the loose rule let through.
+- **Mr Music** (the owner's wife, 2026-12-12: there was that series too): track lists being gathered from
+  MusicBrainz (scratch script, as for the others); what there is, and whether Norway's editions are there, not
+  known yet.
 

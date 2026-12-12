@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -186,6 +187,11 @@ fun Search(st: SearchState, player: PlayerUi, nav: NavController) {
             st.busy = false
         }
     }
+    // An earlier search tapped: it goes into the box, and the phone's own hits show. The box lets go of the keyboard
+    // first: with the keyboard attached, the text put in from outside didn't stay (the owner's Samsung, 2026-12-12:
+    // "a tap does nothing"; not reproduced, the keyboard writing its own empty text back is the guess).
+    val focusManager = LocalFocusManager.current
+    fun pick(q: String) { focusManager.clearFocus(); keyboard?.hide(); st.query = q }
     val more = st.searched.isNotEmpty() && st.searched == st.query.trim() // YouTube's answer is for what is in the box
     val local = st.local
     // artists with their pictures when YouTube has answered; the catalogue's (names only) until then
@@ -208,7 +214,7 @@ fun Search(st: SearchState, player: PlayerUi, nav: NavController) {
             if (st.query.isBlank() && app.searches.list.isNotEmpty()) {
                 item { Section("Recent searches") }
                 items(app.searches.list, key = { it }) { q ->
-                    Row(Modifier.fillMaxWidth().clickable { st.query = q }.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clickable { pick(q) }.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(q, Modifier.weight(1f), fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         TextButton({ app.searches.remove(q) }) { Text("✕", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp) }
                     }
