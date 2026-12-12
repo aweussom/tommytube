@@ -113,8 +113,9 @@
   `adb shell bmgr backupnow org.tommytube.app`). Sync with the Pi's library (`public/library.js`) is a separate question.
 - The search index is built at start (3.2 s on a Galaxy S22, 152,511 entries, 2026-12-12); until then typing
   finds nothing. Left so (the owner: a newly fetched catalogue needs it built anyway).
-- Not tried on a phone: mobile network, an hour with the screen locked, the app swiped away, Bluetooth and
-  headset keys, a 403 on the file (the new lookup), Browse and the genre pages, deleting a playlist, seeking.
+- Seen by the owner on the phone (2026-12-12): playing with the screen locked, next and pause from there, Browse
+  and the genre pages. Not tried: mobile network, an hour with the screen locked, the app swiped away, Bluetooth
+  and headset keys, a 403 on the file (the new lookup), deleting a playlist, seeking.
 - The player's volatile values (`PLAYERS` in `Yt.kt`) fetched from the server, so a YouTube change doesn't need a new APK.
 - Downloads to keep (offline), dislikes, the web page's saved lists, Norwegian radio stations (Radio Browser).
 - **Signing in with the listener's Google account, for Premium's better audio** (the owner has YouTube Premium
