@@ -882,7 +882,9 @@ function onCardTap(e) {
   else go(`#/album/${id}`);
   return true;
 }
-const onTap = (e) => onSongTap(e) || onCardTap(e);
+// returns nothing: as an onclick handler, a returned false would stop the click, and a plain link in the view
+// (a recent search) then went nowhere
+const onTap = (e) => { onSongTap(e) || onCardTap(e); };
 
 /** a colour for a header, the same every time for the same id */
 const TINTS = ["#5a3a6e", "#2f4f6e", "#6e3a3a", "#3a5e46", "#6e5a2f", "#2f5e5e", "#4a3a6e", "#5e2f4a"];
