@@ -32,16 +32,13 @@ Read `TODONT.md` before proposing anything structural.
 - `seed.js` + `seed/found.json.gz`: **the seed**, songs this Pi verified on YouTube Music (only hits, keyed like
   the database's `found`), shipped in the repo so a new installation doesn't search them again from its own address.
   Read at start (`explore.loadSeed`, never overrides the server's own lookups). **Refresh it now and then** (not every
-  commit: 12.9 MB at 111k songs on 2026-12-12, and each refresh stays in git history). From the
-  development machine, in a one-off container on 9c98 (the running server keeps going; SQLite WAL lets both read),
-  writing to /tmp so the Pi's git tree stays clean for `git pull`:
-  ```sh
-  ssh 172.16.172.2 'mkdir -p /tmp/ttseed && cd ~/tommytube && docker compose run --rm --no-deps -T \
-    -v /tmp/ttseed:/app/seed tommytube deno run --allow-read=. --allow-write=./seed,./state seed.js'
-  scp 172.16.172.2:/tmp/ttseed/found.json.gz seed/ && ssh 172.16.172.2 rm -rf /tmp/ttseed
-  ```
-  then commit. (Not `docker compose exec`: `seed/` is in the image, not on the volume, and `/app` isn't the
-  container user's.) Documented only here (the owner's wish).
+  commit: 12.9 MB at 111k songs on 2026-12-12, and each refresh stays in git history; not automated, the owner,
+  2026-12-12: it only matters to a new installation). From the development machine: `deploy/seed-refresh.sh`
+  (a one-off container on 9c98 while the server keeps going, SQLite WAL lets both read; written to /tmp so the
+  Pi's git tree stays clean for `git pull`), then commit. Documented only here and in the script (the owner's wish).
+- **Backup**: `deploy/backup.sh` from pi's crontab on 9c98 at 04:30: `sqlite3 .backup` of the database, gzipped,
+  by rclone to the owner's Google Drive (`gdrive:tommytube-backup`; Drive keeps the earlier nights as versions).
+  Its log: `state/backup.log`. The script says how to set it up and how to get a copy back.
 - `public/library.js`: **the library's sync** (likes, dislikes, saved lists, own playlists), pure, shared by the
   page (`sync` in `app.js`; `store.set` stamps every change) and the server (`POST /api/library`, kind `library` in
   the database, one document per e-mail address from `X-Auth-Request-Email`). Newest entry wins, removals are kept
