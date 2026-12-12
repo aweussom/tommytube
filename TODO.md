@@ -102,10 +102,14 @@
 
 ## Playing
 
-- **A radio made from a playlist's content, when the playlist has played its round** (the owner, 2026-12-12: to
-  think about). Now a list stops after one round, on the page and in the app; the app plays radio on only after
-  a song picked from search. What it would be made from: the list's artists (the stations of `explore.stationPools`
-  take one artist), or YouTube Music's radio on its last song.
+- **The page: a list stops after its round, and Play starts its radio** (2026-12-12, as in the app). Until then
+  the page did not stop: the last song's radio was added behind the list (found by reading the code; the round
+  itself was never played to its end). Now what follows is kept back (`P.spare`, `extendWithRadio` in `app.js`)
+  after a list, and when nobody has touched the player for 3 h; the music stops with the radio's first song
+  standing ready. A list's radio is made from its artists (`explore.listMix`, `/api/radio?mix=`; from the kept
+  playlists, no search), the station of the artist it has most of when that gives under 10. ✕ behind a recent
+  search removes it. None of it seen in a browser or on a phone yet: a list to its end, Play on the iPhone's lock
+  screen after that (iOS may refuse a page that has been silent a while), three hours of radio.
 
 ## The old compilations (`compilations.js`)
 

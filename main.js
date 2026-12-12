@@ -154,7 +154,7 @@ const api = {
     if (!/^\w{2,20}$/.test(id)) throw new yt.YtError("bad genre", 400);
     return cached(`genre:${id}`, 6 * 60 * MIN, () => ex.genre(id)).then(ex.dress);
   },
-  /** a station: ?v=<song>&artist=&title= (the song's) or ?artist= (an artist's), built from Apple's similar
+  /** a station: ?v=<song>&artist=&title= (the song's), ?artist= (an artist's) or ?mix= (a playlist's), built from Apple's similar
    *  artists (explore.js); YouTube Music's own radio only when Apple doesn't know the artist (videos and live
    *  versions left out). ?list=RDEM…/RDAO… is YouTube's artist radio/shuffle as it is. */
   async radio(q) {
@@ -162,6 +162,13 @@ const api = {
     const artist = (q.get("artist") || "").trim().slice(0, 100), title = (q.get("title") || "").trim().slice(0, 200);
     if (v && !m.VID_RE.test(v)) throw new yt.YtError("bad video", 400);
     if (list && !/^[\w-]{10,80}$/.test(list)) throw new yt.YtError("bad list", 400);
+    // ?mix=<artist id>~<songs>|… : what follows a playlist, from its artists (explore.listMix); with too little
+    // there, the station of ?artist= (the one the list has most of) below
+    const mix = (q.get("mix") || "").split("|").map((p) => p.split("~")).filter(([id, c]) => /^[\w-]{10,40}$/.test(id) && +c > 0).slice(0, 40);
+    if (mix.length) {
+      const songs = ex.listMix(mix.map(([id, c]) => [id, Math.min(+c, 50)]));
+      if (songs.length >= 10 || !artist) return songs;
+    }
     if (!v && !list && !artist) throw new yt.YtError("v, artist or list", 400);
     const live = /\blive\b/i.test(title);
     if (artist && !list) {

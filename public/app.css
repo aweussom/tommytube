@@ -73,6 +73,8 @@ h2.sec small, h2.sec a { font-weight: 600; color: var(--fg2); font-size: 13px; }
 .chips.wrap { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
 .chip { flex: none; padding: 7px 14px; border-radius: 16px; background: var(--bg3); font-size: 14px; white-space: nowrap; }
 .chips.missing { gap: 6px; margin-top: 8px; }
+.chips.searches .chip { display: flex; align-items: center; gap: 8px; padding-right: 6px; }
+.chips.searches button { color: var(--fg2); font-size: 13px; padding: 2px 6px; }
 .chips.missing .chip { white-space: normal; }
 .chip.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 
