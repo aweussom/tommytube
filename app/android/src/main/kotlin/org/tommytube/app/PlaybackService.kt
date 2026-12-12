@@ -7,6 +7,7 @@ package org.tommytube.app
 import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -26,6 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
@@ -36,6 +38,11 @@ class PlaybackService : MediaSessionService() {
     private var skipped = 0 // songs skipped in a row because they wouldn't play
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var radioFor = "" // the song the queue was last extended from
+    // Radio doesn't go on for ever by itself: when the listener hasn't touched the player for this long, the queue
+    // is no longer extended, and when it ends they are asked whether they're still there (Ask).
+    private val UNTOUCHED = 3 * 3600_000L
+    private var touched = SystemClock.elapsedRealtime()
+    private var held = false // the queue wasn't extended, for that reason
 
     override fun onCreate() {
         super.onCreate()
@@ -73,13 +80,40 @@ class PlaybackService : MediaSessionService() {
                 if (old.mediaItemIndex != new.mediaItemIndex && old.positionMs >= 30_000) (application as App).history.add(item.toSong())
             }
             override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_ENDED) player.currentMediaItem?.let { (application as App).history.add(it.toSong()) }
+                if (state != Player.STATE_ENDED) return
+                val last = player.currentMediaItem ?: return
+                (application as App).history.add(last.toSong())
+                // the end of the queue: a list has played its round, or radio was left to run out
+                val list = last.mediaMetadata.extras?.getBoolean("list") == true
+                if (!list && !held) return
+                fun radio() {
+                    touched = SystemClock.elapsedRealtime(); held = false
+                    scope.launch {
+                        val more = try { (application as App).yt.radio(last.mediaId) } catch (e: Exception) { return@launch }
+                        val have = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toSet()
+                        val n = player.mediaItemCount
+                        player.addMediaItems(more.filter { it.id !in have }.map { it.toItem() })
+                        if (player.mediaItemCount > n) { player.seekTo(n, 0); player.prepare(); player.play() }
+                    }
+                }
+                if (list) Ask.put("The list has played through.", "Start radio", ::radio) else Ask.put("Still listening?", "Keep playing", ::radio)
+                val asked = Ask.until
+                scope.launch { delay(Ask.SECONDS * 1000L); if (Ask.until == asked) Ask.clear() }
+            }
+            // the listener did something: pressed play or pause, skipped, started something else
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) touched = SystemClock.elapsedRealtime()
             }
             // the last song of the queue has started: its radio is added behind it, so the music doesn't stop
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                 val id = item?.mediaId ?: return
+                Ask.clear()
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK || reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+                    touched = SystemClock.elapsedRealtime(); held = false
+                }
                 // the last of a list played round: it stops there (PlayerUi.play)
                 if (player.hasNextMediaItem() || id == radioFor || item.mediaMetadata.extras?.getBoolean("list") == true) return
+                if (SystemClock.elapsedRealtime() - touched > UNTOUCHED) { held = true; return }
                 radioFor = id
                 scope.launch {
                     val more = try { (application as App).yt.radio(id) } catch (e: Exception) { radioFor = ""; return@launch }

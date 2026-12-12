@@ -60,6 +60,26 @@ private fun Ticking(player: PlayerUi) {
     LaunchedEffect(player.playing) { while (player.playing) { player.controller?.let(player::sync); delay(500) } }
 }
 
+/** the player's question (Ask), with its seconds counting down; gone when answered or when they run out */
+@Composable
+fun AskBar() {
+    val until = Ask.until
+    if (until == 0L) return
+    val left by produceState(Ask.SECONDS, until) {
+        while (true) {
+            value = ((until - android.os.SystemClock.elapsedRealtime() + 999) / 1000).toInt().coerceAtLeast(0)
+            if (value == 0) break
+            delay(250)
+        }
+    }
+    if (left == 0) return
+    Row(Modifier.fillMaxWidth().background(Green).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(Ask.text, Modifier.weight(1f), color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        TextButton({ Ask.answer() }) { Text("${Ask.button} ($left)", color = Color.Black, fontWeight = FontWeight.Bold) }
+        TextButton({ Ask.clear() }) { Text("✕", color = Color.Black) }
+    }
+}
+
 @Composable
 fun NowBar(ui: Ui) {
     val player = ui.player

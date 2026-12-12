@@ -129,10 +129,12 @@
 
 ## Playing
 
-- **A radio made from a playlist's content, when the playlist has played its round** (the owner, 2026-12-12: to
-  think about). Now a list stops after one round, on the page and in the app; the app plays radio on only after
-  a song picked from search. What it would be made from: the list's artists (the stations of `explore.stationPools`
-  take one artist), or YouTube Music's radio on its last song.
+- The app asks "Start radio?" for 15 s when a list has played its round, and "Still listening?" when radio has
+  run 3 h untouched (`Ask.kt`, `PlaybackService`); no answer, and it stays stopped. Not yet seen on a phone. The
+  question is only on the app's screen: a button in the media notification (the lock screen) and an answer by voice
+  (Android's speech recognition, asked aloud) are not built. The page has neither question.
+- **What the radio after a list is made from**: now YouTube Music's radio on the list's last song. From the list's
+  content instead (its artists; `explore.stationPools` takes one artist)? The owner, 2026-12-12: to think about.
 
 ## The old compilations (`compilations.js`)
 

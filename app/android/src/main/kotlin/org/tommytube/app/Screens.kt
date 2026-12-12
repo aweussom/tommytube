@@ -125,6 +125,7 @@ fun Root(player: PlayerUi, app: App) {
                 composable("liked") { SongsPage(ui, "Liked songs", ui.lib.likes, null) }
                 composable("mine/{id}") { e -> ui.lib.playlists.firstOrNull { it.id == e.arguments?.getString("id") }?.let { SongsPage(ui, it.name, it.songs, it.id) } }
             }
+            AskBar()
             if (player.id.isNotEmpty() && route != "player") NowBar(ui)
             if (route != "player") Tabs(ui, route)
         }
