@@ -233,8 +233,11 @@ function mergeSearch(query, y, mine) {
   if (songs.length < 10) mine.songs.forEach(add);
   const once = (list) => { const seen = new Set(); return list.filter((c) => !seen.has(c.id) && seen.add(c.id)).map(plain); };
   // a compilation of ours ("Absolute Music 7"): YouTube's playlists of the same name go, spelled a little
-  // differently too ("Absolutt Music 7"); the number must be the same
-  const name = (c) => { const w = match.norm(c.title).split(" "); return [w.filter((x) => /\D/.test(x)).join(""), w.filter((x) => !/\D/.test(x)).join(" ")]; };
+  // differently or with its year too ("Absolutt Music 7", "Absolute Music 7. 1993."); the number must be the same
+  const name = (c) => {
+    const w = match.norm(c.title).split(" "), n = w.filter((x) => !/\D/.test(x));
+    return [w.filter((x) => /\D/.test(x)).join(""), (n.length > 1 ? n.filter((x) => !/^(19|20)\d\d$/.test(x)) : n).join(" ")];
+  };
   const ours = mine.playlists.filter((c) => c.id.startsWith("cd.")).map(name);
   const copy = (c) => { const [a, n] = name(c); return ours.some(([b, k]) => k === n && search.distance(a, b, 2) <= 2); };
   return {
