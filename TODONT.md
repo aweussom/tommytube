@@ -64,6 +64,8 @@ title is another version and the answer is a song, not a video. The first try le
 (Absolute Music 47 got "Get Up Stand Up (Phunk Investigation Radio Edit)"); now edit, radio, version, extended, club,
 dub and cut in one title and not the other is a refusal too.
 Apple's playlists keep the full rule.
+**Update 2026-12-12 (2):** the songs left out are now named under the playlist, each a link to a search for it
+(the owner: the listener decides what to hear). Still never shown as songs of the playlist.
 
 ## Matching every search word as a prefix
 

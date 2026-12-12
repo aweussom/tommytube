@@ -37,7 +37,8 @@ for (const [id, l] of lists) {
     ns.push(at.get(s.id));
   }
   if (!ns.length) { lists.delete(id); continue; }
-  lines.push({ id, title: l.title || "", sub: l.sub || "", info: l.info || "", arts: covers.get(id)?.arts || [], songs: ns });
+  lines.push({ id, title: l.title || "", sub: l.sub || "", info: l.info || "", arts: covers.get(id)?.arts || [], songs: ns,
+    missing: (l.missing || []).map((m) => [m.artist || "", m.title || ""]) }); // left out, by name: the app offers a search
 }
 
 /** a page with only what the app may show */
