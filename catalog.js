@@ -45,7 +45,7 @@ function clean(page) {
   const shelves = (page.shelves || []).map((s) => ({
     title: s.title,
     items: (s.items || []).flatMap((c) => {
-      if (!/^pl\./.test(c.id)) return /mzstatic/.test(c.art || "") ? [] : [c];
+      if (!/^(pl|cd)\./.test(c.id)) return /mzstatic/.test(c.art || "") ? [] : [c];
       if (!lists.has(c.id)) return [];
       return [{ id: c.id, kind: "playlist", title: c.title, sub: c.sub || "", arts: covers.get(c.id)?.arts || [] }];
     }),

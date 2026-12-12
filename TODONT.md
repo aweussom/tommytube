@@ -58,6 +58,10 @@ we cannot verify is available on YouTube Music."
 **Verdict:** never; `match.js` decides. Artist, title and length (±max(4 s, 3%)) must agree, and neither title may be
 another version (live, remix, acoustic, karaoke…). A search row without an artist is checked on the song's own
 watch page first.
+**Update 2026-12-12:** narrowed by the owner for the old compilation albums only (`compilations.js`): their track
+lists often have no length, so a track marked `loose` is also accepted on artist and title alone, when neither
+title is another version and the answer is a song, not a video. Another mix of the same song can slip through.
+Apple's playlists keep the full rule.
 
 ## Matching every search word as a prefix
 

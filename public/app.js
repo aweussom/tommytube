@@ -785,7 +785,7 @@ const cardAttrs = (c) => `data-kind="${esc(c.kind)}" data-id="${esc(c.id)}" data
  * elsewhere until then (never that service's own picture), else the card's own picture */
 function cover(c, cls = "") {
   if (c.arts?.length >= 4) return `<span class="mosaic ${cls}">${c.arts.slice(0, 4).map((a) => img(a)).join("")}</span>`;
-  if (/^pl\./.test(c.id || "")) return `<span class="drawn ${cls} f${[...c.id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7) % 9}"><b>${esc(c.title)}</b></span>`;
+  if (/^(pl|cd)\./.test(c.id || "")) return `<span class="drawn ${cls} f${[...c.id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7) % 9}"><b>${esc(c.title)}</b></span>`;
   return img(c.art, cls);
 }
 function cards(items) {

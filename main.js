@@ -130,7 +130,8 @@ const api = {
   },
   album(q) {
     const id = q.get("id") || "";
-    if (/^pl\.[\w-]{8,64}$/.test(id)) return ex.applePlaylist(id); // an Apple Music playlist, songs verified one by one
+    // an Apple Music playlist (pl.) or an old compilation (cd., compilations.js), songs verified one by one
+    if (/^(pl|cd)\.[\w-]{8,64}$/.test(id)) return ex.applePlaylist(id);
     if (!/^(MPRE|VL|OLAK|PL|RD)[\w-]{8,80}$/.test(id)) throw new yt.YtError("bad id", 400);
     const browseId = /^(OLAK|PL|RD)/.test(id) ? "VL" + id : id;
     return cached(`album:${id}`, 6 * 60 * MIN, async () => m.collection(await yt.call("browse", { browseId }, { music: true }), id));

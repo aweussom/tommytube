@@ -53,6 +53,17 @@ test("not the same: other artist, other length, video, another version, no artis
   assert.ok(!M.same({ title: "Mix Tape", artist: "A", len: 200 }, yt("Mix Tape (Remix)", "A", 200)));
 });
 
+test("loose (the old compilations): the length first, else artist and title alone; never another version", () => {
+  const t = { title: "All That She Wants", artist: "Ace of Base", len: 0, loose: true };
+  assert.equal(M.pick(t, [yt("All That She Wants (Remix)", "Ace of Base", 300), yt("All That She Wants", "Ace of Base", 211)]).len, 211);
+  assert.equal(M.pick({ ...t, loose: false }, [yt("All That She Wants", "Ace of Base", 211)]), null);
+  // a length that agrees wins over an earlier answer that doesn't
+  assert.equal(M.pick({ ...t, len: 211 }, [yt("All That She Wants", "Ace of Base", 250), yt("All That She Wants", "Ace of Base", 212)]).len, 212);
+  assert.equal(M.pick({ ...t, len: 211 }, [yt("All That She Wants", "Ace of Base", 250)]).len, 250);
+  assert.equal(M.pick(t, [yt("All That She Wants", "Someone Else", 211), yt("All That She Wants", "Ace of Base", 211, true)]), null);
+  assert.notEqual(M.key(t), M.key({ ...t, loose: false }));
+});
+
 test("rows without an artist that would match are the ones to ask about", () => {
   const t = { title: "Santa Lucia", artist: "Svingenkoret", len: 195 };
   const u = M.unsure(t, [yt("Santa Lucia", "", 195), yt("Santa Lucia (Instrumental)", "", 196), yt("Santa Lucia", "", 222)]);

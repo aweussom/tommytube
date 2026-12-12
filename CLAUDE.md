@@ -36,6 +36,12 @@ Read `TODONT.md` before proposing anything structural.
   2026-12-12: it only matters to a new installation). From the development machine: `deploy/seed-refresh.sh`
   (a one-off container on 9c98 while the server keeps going, SQLite WAL lets both read; written to /tmp so the
   Pi's git tree stays clean for `git pull`), then commit. Documented only here and in the script (the owner's wish).
+- `compilations.js` + `seed/compilations.json`: **the old compilation albums as playlists** (the Norwegian
+  "Absolute Music" 1–60, 1991–2009; ids `cd.…`, the genre page `absolute`). The track lists are from the nynorsk
+  Wikipedia's articles (no lengths), so their songs are verified by the **loose rule** (`match.pick`, tracks marked
+  `loose`: the length first, else artist and title alone; the owner, 2026-12-12, for these only). Checked, kept and
+  walked like Apple's playlists. MusicBrainz has lengths for most and the children's series ("Absolute Kidz"), but
+  stopped answering while they were fetched (2026-12-12): TODO.
 - `catalog.js` + `deploy/catalog.sh`: **the catalogue for the app** (branch `app`): every verified playlist with
   its songs, home and the genres as `state/catalog/catalog.ndjson.gz`, and `catalog.json` with its time, size and
   SHA-256. From pi's crontab on 9c98 at 05:10, in a one-off container (not in the server: too much memory);
