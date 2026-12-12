@@ -165,8 +165,8 @@ fun GenrePage(ui: Ui, catalog: Catalog, id: String) {
 fun ListPage(ui: Ui, catalog: Catalog, id: String) {
     Column {
         Back(ui.nav)
-        Loaded("list$id${catalog.at}", { withContext(Dispatchers.IO) { catalog.list(id) ?: error("This playlist isn't in the catalogue") } }) { (a, arts) ->
-            CollectionView(a, arts, ui.player, ui.nav)
+        Loaded("list$id${catalog.at}", { withContext(Dispatchers.IO) { catalog.list(id) ?: error("This playlist isn't in the catalogue") } }) { (a, arts, missing) ->
+            CollectionView(a, arts, ui.player, ui.nav, missing) { q -> ui.search.query = q; ui.nav.navigate("search") }
         }
     }
 }

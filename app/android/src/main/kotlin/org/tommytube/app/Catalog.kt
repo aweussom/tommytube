@@ -34,10 +34,10 @@ import java.util.zip.GZIPInputStream
 class Catalog(context: Context) {
     private val json = Json { ignoreUnknownKeys = true }
     private val prefs = context.getSharedPreferences("catalog", Context.MODE_PRIVATE)
-    private val helper = object : SQLiteOpenHelper(context, "catalog.db", null, 2) {
+    private val helper = object : SQLiteOpenHelper(context, "catalog.db", null, 3) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL("CREATE TABLE page (key TEXT PRIMARY KEY, json TEXT NOT NULL)")
-            db.execSQL("CREATE TABLE list (id TEXT PRIMARY KEY, title TEXT, sub TEXT, info TEXT, arts TEXT, songs TEXT)")
+            db.execSQL("CREATE TABLE list (id TEXT PRIMARY KEY, title TEXT, sub TEXT, info TEXT, arts TEXT, songs TEXT, missing TEXT)")
             db.execSQL("CREATE TABLE song (n INTEGER PRIMARY KEY, id TEXT, title TEXT, artist TEXT, artistId TEXT, album TEXT, albumId TEXT, len INTEGER, art TEXT)")
             db.execSQL("CREATE INDEX song_artist ON song (artistId)")
             // which playlists a song is in: what the suggestions are made from
@@ -137,6 +137,7 @@ class Catalog(context: Context) {
                     e is JsonObject -> {
                         for (k in listOf("id", "title", "sub", "info")) v.put(k, e[k].str() ?: "")
                         v.put("arts", e["arts"].toString()); v.put("songs", e["songs"].toString())
+                        v.put("missing", (e["missing"] ?: JsonArray(emptyList())).toString())
                         db.insert("list", null, v)
                         val id = e["id"].str() ?: ""
                         for (s in e["songs"].arr().mapNotNull { it.num()?.toLong() }.distinct()) { v.clear(); v.put("n", s); v.put("list", id); db.insert("member", null, v) }
@@ -251,9 +252,10 @@ class Catalog(context: Context) {
     }
 
     /** a playlist with its songs, and its four covers */
-    fun list(id: String): Pair<Collection, List<String>>? {
+    /** …and the songs it leaves out (artist, title): not found on YouTube Music as the same recording */
+    fun list(id: String): Triple<Collection, List<String>, List<List<String>>>? {
         val db = helper.readableDatabase
-        return db.rawQuery("SELECT title, sub, info, arts, songs FROM list WHERE id = ?", arrayOf(id)).use { c ->
+        return db.rawQuery("SELECT title, sub, info, arts, songs, missing FROM list WHERE id = ?", arrayOf(id)).use { c ->
             if (!c.moveToFirst()) return null
             val arts = json.decodeFromString(ListSerializer(String.serializer()), c.getString(3))
             val ns = json.decodeFromString(ListSerializer(Long.serializer()), c.getString(4))
@@ -263,7 +265,9 @@ class Catalog(context: Context) {
                     while (s.moveToNext()) by[s.getLong(0)] = Song(s.getString(1), s.getString(2), s.getString(3), s.getString(4), s.getString(5), s.getString(6), s.getInt(7), s.getString(8))
                 }
             }
-            Collection(id, c.getString(0), "playlist", c.getString(1), c.getString(2), "", "", arts.firstOrNull() ?: "", ns.mapNotNull(by::get)) to arts
+            Collection(id, c.getString(0), "playlist", c.getString(1), c.getString(2), "", "", arts.firstOrNull() ?: "", ns.mapNotNull(by::get)).let {
+                Triple(it, arts, runCatching { json.decodeFromString(ListSerializer(ListSerializer(String.serializer())), c.getString(5) ?: "[]") }.getOrDefault(emptyList()))
+            }
         }
     }
 }

@@ -98,6 +98,7 @@ class Menu(val song: Song, val from: String?)
 /** what every screen needs */
 class Ui(val player: PlayerUi, val lib: Library, val catalog: Catalog, val yt: Yt, val nav: NavController, val scope: CoroutineScope) {
     var menu by mutableStateOf<Menu?>(null)
+    val search = SearchState()
     fun radio(s: Song) { scope.launch { runCatching { yt.radio(s.id) }.onSuccess { player.radio(s, it) } } }
 }
 val LocalUi = staticCompositionLocalOf<Ui> { error("no Ui") }
@@ -107,7 +108,7 @@ fun Root(player: PlayerUi, app: App) {
     val nav = rememberNavController()
     val scope = rememberCoroutineScope()
     val ui = remember { Ui(player, app.library, app.catalog, app.yt, nav, scope) }
-    val search = remember { SearchState() }
+    val search = ui.search
     val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: "home"
     CompositionLocalProvider(LocalUi provides ui) {
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
@@ -306,7 +307,7 @@ fun Mosaic(arts: List<String>, dp: Int) {
 
 /** an album or a playlist; `arts`: a catalogue playlist's four covers */
 @Composable
-fun CollectionView(a: Collection, arts: List<String>, player: PlayerUi, nav: NavController) {
+fun CollectionView(a: Collection, arts: List<String>, player: PlayerUi, nav: NavController, missing: List<List<String>> = emptyList(), search: (String) -> Unit = {}) {
     LazyColumn {
         item {
             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -323,6 +324,17 @@ fun CollectionView(a: Collection, arts: List<String>, player: PlayerUi, nav: Nav
             }
         }
         itemsIndexed(a.songs) { i, s -> SongRow(s, s.id == player.id) { player.play(a.songs, i) } }
+        // the songs left out, by name: a tap searches for one, and the listener picks a version
+        if (missing.isNotEmpty()) {
+            item {
+                Text("${if (missing.size == 1) "1 song isn't" else "${missing.size} songs aren't"} on YouTube Music as the same recording. Search for one to pick a version yourself:",
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(missing) { m ->
+                val artist = m.getOrElse(0) { "" }; val title = m.getOrElse(1) { "" }
+                Text("$artist – $title", Modifier.fillMaxWidth().clickable { search("$artist $title") }.padding(horizontal = 16.dp, vertical = 10.dp), color = Green, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 
