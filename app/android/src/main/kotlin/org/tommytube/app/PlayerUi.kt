@@ -66,7 +66,7 @@ class PlayerUi : Player.Listener {
     /** play `songs` from the one at `index`; the rest are the queue */
     fun play(songs: List<Song>, index: Int) {
         val c = controller ?: return
-        c.setMediaItems(songs.map(::item), index, 0)
+        c.setMediaItems(songs.map { it.toItem() }, index, 0)
         c.prepare()
         c.play()
     }
@@ -79,8 +79,10 @@ class PlayerUi : Player.Listener {
 
     fun next() { controller?.seekToNextMediaItem() }
 
-    private fun item(s: Song) = MediaItem.Builder().setMediaId(s.id).setMediaMetadata(
-        MediaMetadata.Builder().setTitle(s.title).setArtist(s.artist).setAlbumTitle(s.album)
-            .setArtworkUri(if (s.art.isEmpty()) null else Uri.parse(s.art)).build(),
-    ).build()
 }
+
+/** a song as the player's item; the service gives it its URI */
+fun Song.toItem(): MediaItem = MediaItem.Builder().setMediaId(id).setUri("tt://song/$id").setMediaMetadata(
+    MediaMetadata.Builder().setTitle(title).setArtist(artist).setAlbumTitle(album)
+        .setArtworkUri(if (art.isEmpty()) null else Uri.parse(art)).build(),
+).build()

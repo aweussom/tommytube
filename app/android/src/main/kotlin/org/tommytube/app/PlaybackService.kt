@@ -22,6 +22,11 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
 
@@ -29,6 +34,8 @@ import java.io.IOException
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private var skipped = 0 // songs skipped in a row because they wouldn't play
+    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private var radioFor = "" // the song the queue was last extended from
 
     override fun onCreate() {
         super.onCreate()
@@ -60,6 +67,17 @@ class PlaybackService : MediaSessionService() {
                 }
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) skipped = 0 }
+            // the last song of the queue has started: its radio is added behind it, so the music doesn't stop
+            override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
+                val id = item?.mediaId ?: return
+                if (player.hasNextMediaItem() || id == radioFor) return
+                radioFor = id
+                scope.launch {
+                    val more = try { (application as App).yt.radio(id) } catch (e: Exception) { radioFor = ""; return@launch }
+                    val have = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toSet()
+                    if (player.currentMediaItem?.mediaId == id) player.addMediaItems(more.filter { it.id !in have }.map { it.toItem() })
+                }
+            }
         })
         val open = PendingIntent.getActivity(this, 0, packageManager.getLaunchIntentForPackage(packageName), PendingIntent.FLAG_IMMUTABLE)
         session = MediaSession.Builder(this, player).setSessionActivity(open).setCallback(object : MediaSession.Callback {
@@ -78,6 +96,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        scope.cancel()
         session?.run { player.release(); release() }
         session = null
         super.onDestroy()

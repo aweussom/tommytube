@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -66,7 +67,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         // the song in the notification shade and on the lock screen
         if (Build.VERSION.SDK_INT >= 33) registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
         setContent {
@@ -78,47 +79,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() { super.onStart(); player.connect(this) }
     override fun onStop() { player.disconnect(); super.onStop() }
-}
-
-@Composable
-fun Root(player: PlayerUi) {
-    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-        Box(Modifier.weight(1f)) { Search(player) }
-        if (player.id.isNotEmpty()) NowBar(player)
-    }
-}
-
-@Composable
-fun Search(player: PlayerUi) {
-    val yt = (LocalContext.current.applicationContext as App).yt
-    val scope = rememberCoroutineScope()
-    val keyboard = LocalSoftwareKeyboardController.current
-    var query by rememberSaveable { mutableStateOf("") }
-    var songs by remember { mutableStateOf(emptyList<Song>()) }
-    var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf("") }
-    fun search() {
-        val q = query.trim()
-        if (q.isEmpty() || busy) return
-        keyboard?.hide()
-        busy = true; failed = ""
-        scope.launch {
-            try { songs = yt.searchSongs(q) } catch (e: Exception) { failed = e.message ?: "Search failed" }
-            busy = false
-        }
-    }
-    Column {
-        OutlinedTextField(
-            query, { query = it }, Modifier.fillMaxWidth().padding(12.dp), singleLine = true,
-            placeholder = { Text("Songs, artists, albums") },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }),
-            trailingIcon = { if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) },
-        )
-        if (failed.isNotEmpty()) Text(failed, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
-        LazyColumn {
-            itemsIndexed(songs, key = { _, s -> s.id }) { i, s -> SongRow(s, s.id == player.id) { player.play(songs, i) } }
-        }
-    }
 }
 
 @Composable
