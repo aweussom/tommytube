@@ -484,7 +484,8 @@ export function listMix(weights, n = 40, ownN = 24) {
   const out = [], ids = new Set(), per = new Map();
   const take = (songs, most) => {
     for (const s of songs) {
-      if (out.length >= n || ids.has(s.id) || (per.get(s.artistId) || 0) >= most) continue;
+      // no live recordings or other versions unasked (the owner, 2026-12-12), as in the stations
+      if (out.length >= n || ids.has(s.id) || (per.get(s.artistId) || 0) >= most || s.video || match.isVersion(s.title)) continue;
       ids.add(s.id);
       per.set(s.artistId, (per.get(s.artistId) || 0) + 1);
       out.push(s);
