@@ -9,8 +9,12 @@ with a real certificate and sign-in with Google, so a phone away from home talks
 - **Apple Music's editorial side**: charts (Top 100 Norway, Global, …), editorial playlists, genres and moods, and
   Apple's **Sing** lists, played from **YouTube Music**. Every song is checked to be the same recording on
   YouTube Music before it's shown; what can't be verified is left out, and the page says how many.
+- **The old compilation discs as playlists**: Norway's *Absolute Music* 1–60 (1991–2009) with its children's
+  series, and Sweden's monthly *Mr Music* (1988–2016, 237 discs). The discs themselves aren't on any streaming
+  service; nearly all their songs are, and each is looked up like the rest.
 - **Radio that stays on topic**: a station is built from Apple's *similar artists* for the song's artist and their
-  top songs (official audio, no live versions), not from YouTube's radio.
+  top songs (official audio, no live versions), not from YouTube's radio. After a playlist, the station is made
+  from the whole list: mostly its own artists, the ones with most songs most, and some from playlists like it.
 - Search with suggestions while typing, albums, artists, a queue, liked and disliked songs, your own playlists,
   lock-screen and headset controls, **offline** playlists. Several devices can play different things at once.
 
@@ -18,9 +22,12 @@ Your devices only talk to your server. The server asks YouTube Music and Apple M
 and apps do and passes the audio through, so they see your home address, never your phone's. No YouTube or Apple
 account, no ads; the Google account is only for signing in to your own server.
 
+There is also an **Android app** that plays straight from YouTube Music on the phone, without the server (branch
+`app`, folder `app/`, with a README of its own; to become a repository of its own).
+
 It's built from the usual parts, so there's little of its own to understand: **Caddy** (certificate, reverse
 proxy), **oauth2-proxy** (sign-in with Google), and the server on **Hono**, **SQLite** (`node:sqlite`),
-**MiniSearch** and **nodemailer**, about 1,850 lines of JavaScript. The page is plain JavaScript, no framework,
+**MiniSearch** and **nodemailer**, about 2,100 lines of JavaScript. The page is plain JavaScript, no framework,
 no build step.
 
 The YouTube engine (visitor identity, the player-client chain, stream lookup) is ported from
@@ -153,10 +160,16 @@ dropped, and why; `TODO.md` what's next.
 ## Use it
 
 - **Home**: charts and editorial playlists first, then new albums and more.
-- **Search**: the search box, and the genre tiles under it (Sing, Pop, Rock & metal, … Moods, Decades & seasons).
+- **Search**: the search box, and the genre tiles under it (Sing, Pop, Rock & metal, … Moods, Decades & seasons;
+  Absolute Music and Mr Music are among the last). Your earlier searches are listed under an empty box: tap one to
+  search again, ✕ to forget it.
 - **Library**: liked songs, your playlists, saved playlists and albums, artists you've visited.
-- Tap a song in search: it plays, then a station follows. Tap a song in a list: the list plays from there. When a
-  queue runs out, a station from the last song is added.
+- Tap a song in search: it plays, then a station follows, and goes on as long as you listen. Tap a song in a
+  list: the list plays from there, once round, and stops with the first song of its radio waiting; Play (on the
+  lock screen too) starts it.
+- After three hours with no one touching it, the music stops at the end of a song ("Still listening?"); Play
+  goes on.
+- A song a compilation disc had that wasn't found is listed under it, with a link that searches for it.
 - In the player: ⊕ add to a playlist (✓ when it's on one already; the suggested name is the list you're playing
   from), 👎 dislike (skipped, never played again), ♡ like.
 - `⋯` on any song: add to playlist, play next, add to queue, start radio, go to album/artist, like, dislike.
@@ -186,12 +199,15 @@ dropped, and why; `TODO.md` what's next.
 | `GET /api/genre?id=rock` | `{name, songs, shelves}` (ids in `public/genres.js`) |
 | `GET /api/search?q=` | `{songs, artists, albums, playlists}` |
 | `GET /api/suggest?q=` | `["…"]` |
-| `GET /api/album?id=MPRE…/VL…/OLAK…/pl.…` | `{title, artist, art, songs}`; `pl.…` is an Apple playlist: `{songs, total, checked, pending, left, arts}` |
+| `GET /api/album?id=MPRE…/VL…/OLAK…/pl.…` | `{title, artist, art, songs}`; `pl.…` is an Apple playlist, `cd.…` an old compilation disc: `{songs, total, checked, pending, left, arts}` |
 | `GET /api/artist?id=UC…` | `{name, art, songs, shelves, radioId, shuffleId, allSongsId}` |
 | `GET /api/radio?v=<id>&artist=&title=` or `?artist=` | `[song]`: a station from Apple's similar artists |
+| `GET /api/radio?mix=<artist id>~<songs>\|…` | `[song]`: a station from a list's artists, weighted by their songs in it |
 | `GET /api/radio?list=RDEM…` | `[song]`: YouTube Music's own artist radio/shuffle |
 | `GET /api/prepare?v=<id>` | looks the stream up ahead of time |
 | `GET /stream/<id>` | the audio, byte ranges; AAC/MP4 for iPhone and Safari, Opus/WebM otherwise; `?f=aac` or `?f=opus` to choose |
+| `POST /api/library` | a device's changes to the library in, what it lacks out (`public/library.js`) |
+| `GET /catalog/catalog.json`, `catalog.ndjson.gz` | every checked playlist with its songs, for the Android app; open without sign-in |
 | `GET /api/version?have=<build>` | `{version}`: the Pi's build (`git describe` at deploy); `have` tells it the page's |
 | `GET /api/health` | `{ok, version, clients, up, cached, walk}`; `clients`: the pages seen in 24 h with their build |
 
@@ -229,6 +245,8 @@ Times are Europe/Oslo, from the commits.
 - **2026-12-03 10:05** — A second site behind the same sign-in: `karaoke.`, a karaoke player on another machine at
   home, for a son's new band; one Google sign-in for both.
 - **2026-12-12** — The same library on every device: likes, dislikes and playlists follow the Google account.
+- **2026-12-12** — The old compilation discs as playlists (Absolute Music, Absolute Kidz, Mr Music). A playlist
+  plays once round and stops, and its radio is made from the whole list. A nightly catalogue for the Android app.
 
 ## License
 
