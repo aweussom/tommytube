@@ -148,7 +148,12 @@ class PlaybackService : MediaSessionService() {
                 scope.launch {
                     val more = following(songs, list)
                     if (player.currentMediaItem?.mediaId != id || player.hasNextMediaItem()) return@launch
-                    if (more == null) radioFor = "" else if (holding) spare = more else add(more, false)
+                    if (more == null) radioFor = "" else if (!holding) add(more, false) else {
+                        spare = more
+                        // the first of them is fetched now, so Play has it at once
+                        val first = more.firstOrNull { s -> songs.none { it.id == s.id } } ?: return@launch
+                        withContext(Dispatchers.IO) { runCatching { (application as App).songs.file(first.id) } }
+                    }
                 }
             }
         })
