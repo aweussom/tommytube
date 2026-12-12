@@ -181,6 +181,23 @@ class Catalog(context: Context) {
         }
     }
 
+    private fun songsOf(sql: String, args: List<String>): List<Song> = helper.readableDatabase.rawQuery(sql, args.toTypedArray()).use { s ->
+        buildList { while (s.moveToNext()) add(Song(s.getString(0), s.getString(1), s.getString(2), s.getString(3), s.getString(4), s.getString(5), s.getInt(6), s.getString(7))) }
+    }
+
+    /** songs by this artist, at random */
+    fun songsBy(artistId: String, limit: Int): List<Song> =
+        songsOf("SELECT id, title, artist, artistId, album, albumId, len, art FROM song WHERE artistId = ? ORDER BY RANDOM() LIMIT $limit", listOf(artistId))
+
+    /** songs by other artists, at random, from the playlists that hold most of these (artist id -> weight) */
+    fun songsNear(artists: Map<String, Int>, limit: Int): List<Song> {
+        val lists = listsWith(artists, 8).map { it.id }
+        if (lists.isEmpty()) return emptyList()
+        val own = artists.keys.take(200)
+        return songsOf("SELECT s.id, s.title, s.artist, s.artistId, s.album, s.albumId, s.len, s.art FROM member m JOIN song s ON s.n = m.n " +
+            "WHERE m.list IN (${lists.joinToString(",") { "?" }}) AND s.artistId NOT IN (${own.joinToString(",") { "?" }}) GROUP BY s.id ORDER BY RANDOM() LIMIT $limit", lists + own)
+    }
+
     // playlist id -> the genres whose page shows it, as (name, rank); read once per catalogue.
     // rank: 0 a kind of music, 1 a mood or "Hits" or film music (where a song is used), 2 a decade or season
     private var genresAt = -1L

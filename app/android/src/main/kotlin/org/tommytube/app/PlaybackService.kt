@@ -11,6 +11,7 @@ import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -27,9 +28,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.tommytube.core.Song
 import java.io.IOException
 
 @OptIn(UnstableApi::class)
@@ -42,7 +44,44 @@ class PlaybackService : MediaSessionService() {
     // is no longer extended, and when it ends they are asked whether they're still there (Ask).
     private val UNTOUCHED = 3 * 3600_000L
     private var touched = SystemClock.elapsedRealtime()
-    private var held = false // the queue wasn't extended, for that reason
+    // What would follow the last song is fetched while it plays. After a list played round, and when the player has
+    // been left untouched, it isn't added to the queue but kept here: the music stops, and Play (on the lock screen,
+    // a headset, the app) starts it. Kept ready so that Play needs nothing but the player.
+    private var spare: List<Song>? = null
+    private var holding = false // the last song's radio is kept back
+    private var offer = false // the queue has ended, and Play starts the radio
+    private lateinit var player: ExoPlayer
+
+    /** what follows these songs: a list's mix (Mix), or YouTube Music's radio from the last song */
+    private suspend fun following(songs: List<Song>, list: Boolean): List<Song>? {
+        val app = application as App
+        val mix = if (list) withContext(Dispatchers.IO) { runCatching { Mix.from(songs, app.catalog) }.getOrDefault(emptyList()) } else emptyList()
+        if (mix.size >= Mix.ENOUGH) return mix
+        // too little in the catalogue: YouTube Music's radio, for a list from a song by the artist it has most of
+        val top = Mix.weights(songs).maxByOrNull { it.value }?.key
+        val seed = (if (list) songs.filter { it.artistId == top }.randomOrNull() else null) ?: songs.last()
+        return try { mix + app.yt.radio(seed.id) } catch (e: Exception) { mix.ifEmpty { null } }
+    }
+
+    private fun queue() = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toSong() }
+
+    private fun add(more: List<Song>, start: Boolean) {
+        val have = queue().mapTo(HashSet()) { it.id }
+        val n = player.mediaItemCount
+        player.addMediaItems(more.filter { have.add(it.id) }.map { it.toItem() })
+        if (start && player.mediaItemCount > n) { player.seekTo(n, 0); player.prepare(); player.play() }
+    }
+
+    /** Play after the queue ended by itself: the radio that was kept back */
+    private fun go() {
+        val list = player.currentMediaItem?.mediaMetadata?.extras?.getBoolean("list") == true
+        val ready = spare
+        offer = false; holding = false; spare = null
+        Ask.clear()
+        touched = SystemClock.elapsedRealtime()
+        val songs = queue()
+        scope.launch { (ready ?: following(songs, list))?.let { add(it, true) } }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -58,7 +97,7 @@ class PlaybackService : MediaSessionService() {
                 throw IOException(e.message, e)
             }
         }
-        val player = ExoPlayer.Builder(this)
+        player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(files))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             .setHandleAudioBecomingNoisy(true) // headphones pulled out: pause
@@ -84,46 +123,44 @@ class PlaybackService : MediaSessionService() {
                 val last = player.currentMediaItem ?: return
                 (application as App).history.add(last.toSong())
                 // the end of the queue: a list has played its round, or radio was left to run out
-                val list = last.mediaMetadata.extras?.getBoolean("list") == true
-                if (!list && !held) return
-                fun radio() {
-                    touched = SystemClock.elapsedRealtime(); held = false
-                    scope.launch {
-                        val more = try { (application as App).yt.radio(last.mediaId) } catch (e: Exception) { return@launch }
-                        val have = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toSet()
-                        val n = player.mediaItemCount
-                        player.addMediaItems(more.filter { it.id !in have }.map { it.toItem() })
-                        if (player.mediaItemCount > n) { player.seekTo(n, 0); player.prepare(); player.play() }
-                    }
-                }
-                if (list) Ask.put("The list has played through.", "Start radio", ::radio) else Ask.put("Still listening?", "Keep playing", ::radio)
-                val asked = Ask.until
-                scope.launch { delay(Ask.SECONDS * 1000L); if (Ask.until == asked) Ask.clear() }
+                if (!holding) return
+                offer = true
+                if (last.mediaMetadata.extras?.getBoolean("list") == true) Ask.put("The list has played through. Play starts its radio.", "Start radio", ::go)
+                else Ask.put("Still listening? Play goes on.", "Keep playing", ::go)
             }
             // the listener did something: pressed play or pause, skipped, started something else
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) touched = SystemClock.elapsedRealtime()
             }
-            // the last song of the queue has started: its radio is added behind it, so the music doesn't stop
+            // the last song of the queue has started: what follows is fetched, and added behind it so the music
+            // doesn't stop, or kept back (spare)
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                 val id = item?.mediaId ?: return
-                Ask.clear()
-                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK || reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
-                    touched = SystemClock.elapsedRealtime(); held = false
-                }
+                Ask.clear(); offer = false
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK || reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) touched = SystemClock.elapsedRealtime()
+                if (player.hasNextMediaItem()) { radioFor = ""; spare = null; holding = false; return }
+                if (id == radioFor) return
+                radioFor = id; spare = null
                 // the last of a list played round: it stops there (PlayerUi.play)
-                if (player.hasNextMediaItem() || id == radioFor || item.mediaMetadata.extras?.getBoolean("list") == true) return
-                if (SystemClock.elapsedRealtime() - touched > UNTOUCHED) { held = true; return }
-                radioFor = id
+                val list = item.mediaMetadata.extras?.getBoolean("list") == true
+                holding = list || SystemClock.elapsedRealtime() - touched > UNTOUCHED
+                val songs = queue()
                 scope.launch {
-                    val more = try { (application as App).yt.radio(id) } catch (e: Exception) { radioFor = ""; return@launch }
-                    val have = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toSet()
-                    if (player.currentMediaItem?.mediaId == id) player.addMediaItems(more.filter { it.id !in have }.map { it.toItem() })
+                    val more = following(songs, list)
+                    if (player.currentMediaItem?.mediaId != id || player.hasNextMediaItem()) return@launch
+                    if (more == null) radioFor = "" else if (holding) spare = more else add(more, false)
                 }
             }
         })
+        // Play when the queue has ended by itself starts the radio; a seek then means this song again, not that
+        val front = object : ForwardingPlayer(player) {
+            override fun play() { if (offer) go() else super.play() }
+            override fun setPlayWhenReady(playWhenReady: Boolean) { if (playWhenReady && offer) go() else super.setPlayWhenReady(playWhenReady) }
+            override fun seekTo(positionMs: Long) { offer = false; Ask.clear(); super.seekTo(positionMs) }
+            override fun seekTo(mediaItemIndex: Int, positionMs: Long) { offer = false; Ask.clear(); super.seekTo(mediaItemIndex, positionMs) }
+        }
         val open = PendingIntent.getActivity(this, 0, packageManager.getLaunchIntentForPackage(packageName), PendingIntent.FLAG_IMMUTABLE)
-        session = MediaSession.Builder(this, player).setSessionActivity(open).setCallback(object : MediaSession.Callback {
+        session = MediaSession.Builder(this, front).setSessionActivity(open).setCallback(object : MediaSession.Callback {
             // a controller's items arrive without their URI: every song's is made from its id
             override fun onAddMediaItems(s: MediaSession, c: MediaSession.ControllerInfo, items: MutableList<MediaItem>): ListenableFuture<MutableList<MediaItem>> =
                 Futures.immediateFuture(items.map { it.buildUpon().setUri("tt://song/${it.mediaId}").build() }.toMutableList())

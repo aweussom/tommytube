@@ -130,12 +130,17 @@
 
 ## Playing
 
-- The app asks "Start radio?" for 15 s when a list has played its round, and "Still listening?" when radio has
-  run 3 h untouched (`Ask.kt`, `PlaybackService`); no answer, and it stays stopped. Not yet seen on a phone. The
-  question is only on the app's screen: a button in the media notification (the lock screen) and an answer by voice
-  (Android's speech recognition, asked aloud) are not built. The page has neither question.
-- **What the radio after a list is made from**: now YouTube Music's radio on the list's last song. From the list's
-  content instead (its artists; `explore.stationPools` takes one artist)? The owner, 2026-12-12: to think about.
+- **Play starts the radio when the queue has stopped by itself** (the app, 2026-12-12; the owner: one press on the
+  lock screen's play button). A list played round stops, and so does radio left untouched for 3 h; what would
+  follow is fetched while the last song plays and kept back (`spare` in `PlaybackService`), and Play (lock screen,
+  headset, the app; a `ForwardingPlayer` in front of the session) starts it. The app's screen says so in a bar
+  (`Ask.kt`), with no time limit now. Built, not yet seen on a phone. Not known: how long Android keeps the stopped
+  service and its notification; once it is gone, so is the play button. The page has none of this.
+- **The radio after a list is made from the list** (`Mix.kt`, the app, 2026-12-12): 40 songs from the phone's
+  catalogue, 24 by the list's artists (shared out by how many songs each has in it), the rest by other artists
+  from the playlists that hold most of the same ones, two each at most. Under 10 found (artists the catalogue
+  doesn't know): YouTube Music's radio from a song by the artist the list has most of. Not yet listened to. By
+  voice: not built.
 
 ## The old compilations (`compilations.js`)
 
