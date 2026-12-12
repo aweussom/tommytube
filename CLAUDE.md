@@ -43,7 +43,12 @@ Read `TODONT.md` before proposing anything structural.
   the track (949 of 1,110); the children's from MusicBrainz. And Sweden's monthly **"Mr Music"**
   (genre page `mrmusic`; 237 discs, 3,318 tracks, 1988–2016, from MusicBrainz, 2026-12-12): the numbered ones, "Hits"
   and "Country"; "Plus", "Dansband" and the yearly collections were left out (the owner). Named by year and month
-  ("Mr Music Hits 1995-05"), since the discs spell it a dozen ways. Their songs are verified by the **loose rule**
+  ("Mr Music Hits 1995-05"), since the discs spell it a dozen ways.
+  **The hits of a year** (`cd.year-1996`, genre page `years`) aren't in that file: `years()` makes them at start
+  from `seed/number-ones.json` (the 799 songs that topped Norway's singles chart 1958–2022, from the Norwegian
+  Wikipedia's table; no lengths) and the discs of that year (not the children's or the country ones), so a disc
+  added to the file is in its year too. Only the chart's number ones, from Wikipedia: the chart's own archive
+  (VG) and norwegiancharts.com both reserve their content, and their whole database wasn't taken (2026-12-13). Their songs are verified by the **loose rule**
   (`match.pick`, tracks marked `loose`: the length first; else artist and title alone, and no edit or other
   version; the owner, 2026-12-12, for these only). Checked, kept and walked like Apple's playlists. The file was
   made once, by hand (MusicBrainz: one request a second at most, it shuts the door for a while otherwise).
