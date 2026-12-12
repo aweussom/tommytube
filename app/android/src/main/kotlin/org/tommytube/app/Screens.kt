@@ -59,6 +59,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.navigation.compose.currentBackStackEntryAsState
 import kotlinx.coroutines.CoroutineScope
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -229,24 +230,44 @@ fun Section(title: String) {
 
 @Composable
 fun ShelfRow(shelf: Shelf, player: PlayerUi, nav: NavController) {
+    // "Show all": the row as a list, every card a line
+    var all by rememberSaveable(shelf.title) { mutableStateOf(false) }
     Column {
-        Section(shelf.title)
-        LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            Box(Modifier.weight(1f)) { Section(shelf.title) }
+            if (shelf.items.size > 4) TextButton({ all = !all }) { Text(if (all) "Show fewer" else "Show all", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp) }
+        }
+        if (all) for (c in shelf.items) {
+            Row(Modifier.fillMaxWidth().clickable { open(nav, c, player) }.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                CardCover(c, 56)
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text(c.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 16.sp)
+                    if (c.sub.isNotEmpty()) Text(c.sub, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        else LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(shelf.items) { c ->
                 Column(Modifier.width(132.dp).clickable { open(nav, c, player) }) {
-                    if (c.arts.size >= 4) Mosaic(c.arts, 132)
-                    else if (c.kind == "artist" && c.art.isEmpty()) Box(Modifier.size(132.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
-                        Text(c.title.take(1).uppercase(), fontSize = 48.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    else AsyncImage(c.art.ifEmpty { null }, null, Modifier.size(132.dp)
-                        .clip(if (c.kind == "artist") CircleShape else RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentScale = ContentScale.Crop)
+                    CardCover(c, 132)
                     Text(c.title, Modifier.padding(top = 6.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 14.sp, lineHeight = 18.sp)
                     if (c.sub.isNotEmpty()) Text(c.sub, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
     }
+}
+
+/** a card's picture: the four covers of a checked playlist, an artist's initial when there is no picture, else its own */
+@Composable
+fun CardCover(c: Card, size: Int) {
+    if (c.arts.size >= 4) Mosaic(c.arts, size)
+    else if (c.kind == "artist" && c.art.isEmpty()) Box(Modifier.size(size.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
+        Text(c.title.take(1).uppercase(), fontSize = (size / 2.75f).sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    else AsyncImage(c.art.ifEmpty { null }, null, Modifier.size(size.dp)
+        .clip(if (c.kind == "artist") CircleShape else RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+        contentScale = ContentScale.Crop)
 }
 
 /** fetch something for a page: a spinner while waiting, the reason if it fails */
