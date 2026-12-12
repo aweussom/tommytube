@@ -62,6 +62,12 @@ test("loose (the old compilations): the length first, else artist and title alon
   assert.equal(M.pick({ ...t, len: 211 }, [yt("All That She Wants", "Ace of Base", 250)]).len, 250);
   assert.equal(M.pick(t, [yt("All That She Wants", "Someone Else", 211), yt("All That She Wants", "Ace of Base", 211, true)]), null);
   assert.notEqual(M.key(t), M.key({ ...t, loose: false }));
+  // with no length, an edit is another version; with a length that agrees it is the same recording, as before
+  const g = { title: "Get Up Stand Up", artist: "Stellar Project", len: 0, loose: true };
+  assert.equal(M.pick(g, [yt("Get Up Stand Up (Phunk Investigation Radio Edit)", "Stellar Project", 176), yt("Get Up Stand Up (Radio Edit)", "Stellar Project", 200)]), null);
+  assert.equal(M.pick(g, [yt("Get Up Stand Up (Radio Edit)", "Stellar Project", 200), yt("Get Up Stand Up", "Stellar Project", 210)]).len, 210);
+  assert.equal(M.pick({ ...g, title: "Get Up Stand Up (Radio Edit)" }, [yt("Get Up Stand Up (Radio Edit)", "Stellar Project", 200)]).len, 200);
+  assert.equal(M.pick({ ...g, len: 200 }, [yt("Get Up Stand Up (Radio Edit)", "Stellar Project", 201)]).len, 201);
 });
 
 test("rows without an artist that would match are the ones to ask about", () => {
