@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,7 +73,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33) registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
         setContent {
             MaterialTheme(colorScheme = Colors) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Root(player) }
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Root(player, application as App) }
             }
         }
     }
@@ -82,8 +83,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun SongRow(s: Song, current: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+fun SongRow(s: Song, current: Boolean, from: String? = null, onClick: () -> Unit) {
+    val ui = LocalUi.current
+    // a long press: what can be done with the song
+    Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = { ui.menu = Menu(s, from) }).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         Cover(s.art, 48)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(s.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (current) Green else MaterialTheme.colorScheme.onSurface)
@@ -99,26 +102,3 @@ fun Cover(url: String, dp: Int) {
     AsyncImage(url.ifEmpty { null }, null, Modifier.size(dp.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
 }
 
-@Composable
-fun NowBar(player: PlayerUi) {
-    // the position only moves when someone asks for it
-    LaunchedEffect(player.playing) { while (player.playing) { player.controller?.let(player::sync); delay(500) } }
-    Column(Modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
-        LinearProgressIndicator(
-            { if (player.duration > 0) (player.position.toFloat() / player.duration).coerceIn(0f, 1f) else 0f },
-            Modifier.fillMaxWidth(), color = Green, trackColor = Color.Transparent, drawStopIndicator = {},
-        )
-        Row(Modifier.fillMaxWidth().clickable { player.toggle() }.padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Cover(player.art, 44)
-            Column(Modifier.weight(1f)) {
-                Text(player.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(player.error.ifEmpty { player.artist }, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp,
-                    color = if (player.error.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
-            }
-            if (player.waiting) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-            TextButton({ player.toggle() }) { Text(if (player.playing) "❚❚" else "▶", fontSize = 20.sp, color = Color.White) }
-            TextButton({ player.next() }) { Text("▶❙", fontSize = 18.sp, color = Color.White) }
-        }
-    }
-}

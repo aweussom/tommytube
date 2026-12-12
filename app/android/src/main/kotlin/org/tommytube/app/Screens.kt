@@ -54,6 +54,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import coil3.compose.AsyncImage
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.navigation.compose.currentBackStackEntryAsState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -75,17 +79,38 @@ class SearchState {
     var failed by mutableStateOf("")
 }
 
+/** a song's long-press menu; `from`: the own playlist it was opened in */
+class Menu(val song: Song, val from: String?)
+
+/** what every screen needs */
+class Ui(val player: PlayerUi, val lib: Library, val yt: Yt, val nav: NavController, val scope: CoroutineScope) {
+    var menu by mutableStateOf<Menu?>(null)
+    fun radio(s: Song) { scope.launch { runCatching { yt.radio(s.id) }.onSuccess { player.radio(s, it) } } }
+}
+val LocalUi = staticCompositionLocalOf<Ui> { error("no Ui") }
+
 @Composable
-fun Root(player: PlayerUi) {
+fun Root(player: PlayerUi, app: App) {
     val nav = rememberNavController()
+    val scope = rememberCoroutineScope()
+    val ui = remember { Ui(player, app.library, app.yt, nav, scope) }
     val search = remember { SearchState() }
-    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-        NavHost(nav, "search", Modifier.weight(1f)) {
-            composable("search") { Search(search, player, nav) }
-            composable("album/{id}") { CollectionPage(it.arguments?.getString("id") ?: "", player, nav) }
-            composable("artist/{id}") { ArtistPage(it.arguments?.getString("id") ?: "", player, nav) }
+    val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: "search"
+    CompositionLocalProvider(LocalUi provides ui) {
+        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+            NavHost(nav, "search", Modifier.weight(1f)) {
+                composable("search") { Search(search, player, nav) }
+                composable("album/{id}") { CollectionPage(it.arguments?.getString("id") ?: "", player, nav) }
+                composable("artist/{id}") { ArtistPage(it.arguments?.getString("id") ?: "", player, nav) }
+                composable("player") { PlayerPage(ui) }
+                composable("library") { LibraryPage(ui) }
+                composable("liked") { SongsPage(ui, "Liked songs", ui.lib.likes, null) }
+                composable("mine/{id}") { e -> ui.lib.playlists.firstOrNull { it.id == e.arguments?.getString("id") }?.let { SongsPage(ui, it.name, it.songs, it.id) } }
+            }
+            if (player.id.isNotEmpty() && route != "player") NowBar(ui)
+            if (route != "player") Tabs(ui, route)
         }
-        if (player.id.isNotEmpty()) NowBar(player)
+        ui.menu?.let { SongMenu(ui, it) }
     }
 }
 

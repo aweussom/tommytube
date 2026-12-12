@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit
 class App : Application() {
     lateinit var yt: Yt
     lateinit var songs: Songs
+    lateinit var library: Library
 
     override fun onCreate() {
         super.onCreate()
@@ -30,6 +31,7 @@ class App : Application() {
             log = { Log.i("tt", it) },
             onWall = { Log.w("tt", "wall: $it") },
         )
+        library = Library(File(filesDir, "library.json"))
         songs = Songs(File(cacheDir, "songs"), yt, client) { Log.i("tt", it) }
     }
 }

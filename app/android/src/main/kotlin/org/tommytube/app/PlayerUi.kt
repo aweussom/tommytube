@@ -22,6 +22,9 @@ class PlayerUi : Player.Listener {
     var controller: MediaController? by mutableStateOf(null)
         private set
     var id by mutableStateOf("")
+    /** the queue as songs, and where in it the player is */
+    var queue by mutableStateOf(emptyList<Song>())
+    var index by mutableStateOf(0)
     var title by mutableStateOf("")
     var artist by mutableStateOf("")
     var art by mutableStateOf("")
@@ -37,7 +40,7 @@ class PlayerUi : Player.Listener {
         future = f
         f.addListener({
             if (f.isCancelled) return@addListener
-            controller = f.get().also { it.addListener(this); sync(it) }
+            controller = f.get().also { it.addListener(this); queue = songsOf(it); sync(it) }
         }, ContextCompat.getMainExecutor(ctx))
     }
 
@@ -48,11 +51,18 @@ class PlayerUi : Player.Listener {
         future = null
     }
 
-    override fun onEvents(player: Player, events: Player.Events) = sync(player)
+    override fun onEvents(player: Player, events: Player.Events) {
+        if (events.contains(Player.EVENT_TIMELINE_CHANGED)) queue = songsOf(player)
+        sync(player)
+    }
+
+    private fun songsOf(p: Player) = (0 until p.mediaItemCount).map { p.getMediaItemAt(it).toSong() }
+    val song: Song? get() = queue.getOrNull(index)
 
     fun sync(p: Player) {
         val m = p.mediaMetadata
         id = p.currentMediaItem?.mediaId ?: ""
+        index = p.currentMediaItemIndex
         title = m.title?.toString() ?: ""
         artist = m.artist?.toString() ?: ""
         art = m.artworkUri?.toString() ?: ""
@@ -78,8 +88,28 @@ class PlayerUi : Player.Listener {
     }
 
     fun next() { controller?.seekToNextMediaItem() }
+    /** the start of this song, or the song before when it has only just begun */
+    fun previous() { controller?.seekToPrevious() }
+    fun seekTo(ms: Long) { controller?.seekTo(ms); position = ms }
+    fun jump(i: Int) { controller?.run { seekTo(i, 0); prepare(); play() } }
+    fun playNext(s: Song) { controller?.run { if (mediaItemCount == 0) play(listOf(s), 0) else addMediaItem(currentMediaItemIndex + 1, s.toItem()) } }
+    fun enqueue(s: Song) { controller?.run { if (mediaItemCount == 0) play(listOf(s), 0) else addMediaItem(s.toItem()) } }
+
+    /** a song's radio as the queue. If the song is the one playing it plays on, and only what follows changes. */
+    fun radio(s: Song, songs: List<Song>) {
+        val c = controller ?: return
+        val rest = songs.filter { it.id != s.id }
+        if (c.currentMediaItem?.mediaId == s.id && c.playerError == null) {
+            if (c.currentMediaItemIndex + 1 < c.mediaItemCount) c.removeMediaItems(c.currentMediaItemIndex + 1, c.mediaItemCount)
+            if (c.currentMediaItemIndex > 0) c.removeMediaItems(0, c.currentMediaItemIndex)
+            c.addMediaItems(rest.map { it.toItem() })
+        } else play(listOf(s) + rest, 0)
+    }
 
 }
+
+fun MediaItem.toSong() = Song(mediaId, mediaMetadata.title?.toString() ?: "", mediaMetadata.artist?.toString() ?: "",
+    album = mediaMetadata.albumTitle?.toString() ?: "", art = mediaMetadata.artworkUri?.toString() ?: "")
 
 /** a song as the player's item; the service gives it its URI */
 fun Song.toItem(): MediaItem = MediaItem.Builder().setMediaId(id).setUri("tt://song/$id").setMediaMetadata(
