@@ -37,7 +37,7 @@ Read `TODONT.md` before proposing anything structural.
   (a one-off container on 9c98 while the server keeps going, SQLite WAL lets both read; written to /tmp so the
   Pi's git tree stays clean for `git pull`), then commit. Documented only here and in the script (the owner's wish).
 - **Backup**: `deploy/backup.sh` from pi's crontab on 9c98 at 04:30: `sqlite3 .backup` of the database, gzipped,
-  by rclone to the owner's Google Drive (`gdrive:tommytube-backup`; Drive keeps the earlier nights as versions).
+  by rclone to the owner's Google Drive (the remote is named `tommytube-backup` on 9c98, so the crontab line sets `TT_BACKUP_REMOTE=tommytube-backup:tommytube-backup`; Drive keeps the earlier nights as versions).
   Its log: `state/backup.log`. The script says how to set it up and how to get a copy back.
 - `public/library.js`: **the library's sync** (likes, dislikes, saved lists, own playlists), pure, shared by the
   page (`sync` in `app.js`; `store.set` stamps every change) and the server (`POST /api/library`, kind `library` in
