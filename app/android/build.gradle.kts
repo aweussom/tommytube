@@ -1,3 +1,5 @@
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.net.HttpURLConnection
 import java.net.URI
 import java.security.MessageDigest
@@ -17,7 +19,7 @@ android {
         versionCode = 1
         // the commit it was built from (-dirty: with changes not committed) and when; shown at the foot of Library
         versionName = providers.exec { commandLine("git", "describe", "--always", "--dirty") }.standardOutput.asText.get().trim() +
-            " · " + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+            " · " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
     }
     buildTypes {
         release {
