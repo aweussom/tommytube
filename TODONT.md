@@ -179,3 +179,17 @@ vacuum, and `autoVacuum: false`.
   JavaScript origin (the plain-HTTP LAN one can't be), Google's script in the page, and a Drive consent from each
   person in the house. What Drive had and the Pi lacks is surviving a dead SD card: a backup of the database
   covers that.
+
+## react-native-track-player for the app's audio
+
+- **Tried:** react-native-track-player 4.1.2 (its latest, from 2026-03) as the player of the React Native app
+  (`app/`, React Native 0.89), 2026-12-12.
+- **Verdict:** dropped the same hour for our own small module around Android's Media3 (`PlaybackService.kt`,
+  `PlayerModule.kt`, `player.ts`: about 200 lines).
+- **Why not:** three failures in a row against React Native 0.89, each found only after fixing the one before:
+  it doesn't compile (Kotlin: `Bundle?` where `Bundle` is expected, two places); patched, it crashes at start
+  (`TurboModuleInteropUtils$ParsingException`: its 37 methods return a coroutine `Job`, which the new architecture
+  can't describe); those rewritten, it crashes on the first player event (`You should not use ReactNativeHost
+  directly in the New Architecture`, from its `MusicService.emit`). patch-package couldn't make the patch either
+  (its own npm install fails under npm 12). Our module played at the first try: locked screen, the lock screen's
+  song text and the media "next" key all worked on a Galaxy S22 (Android 16).

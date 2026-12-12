@@ -1,15 +1,16 @@
 /**
  * The first try (2026-12-12): does a phone get songs straight from YouTube, with no server between?
  * Search, tap a song: the player lookup, the whole file fetched with a Range (as the server does it; without one
- * YouTube throttles), played from the phone's own disk. Every step is timed on the screen.
+ * YouTube throttles), played from the phone's own disk by Android's player (player.ts). Every step is timed on
+ * the screen.
  *
  * @format
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, PermissionsAndroid, Platform, Pressable, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import ReactNativeBlobUtil from 'react-native-blob-util';
-import TrackPlayer, { Capability } from 'react-native-track-player';
+import { Player, onPlayer, PlayerState } from './player';
 // @ts-ignore the server's own modules, plain JavaScript
 import * as yt from '../yt.js';
 // @ts-ignore
@@ -39,21 +40,23 @@ async function fetchSong(id: string, say: (s: string) => void): Promise<string> 
   const size = Number((await ReactNativeBlobUtil.fs.stat(path)).size);
   if ((status !== 206 && status !== 200) || size !== s.size) {
     await ReactNativeBlobUtil.fs.unlink(path).catch(() => {});
+    // why: which address the URL was made for, and what plain fetch gets with the same headers
+    const u = new URL(s.url);
+    say(`url for ip ${(u.searchParams.get('ip') || '?').replace(/[0-9a-f]+[.:][0-9a-f]+$/i, 'x.x')}, client ${u.searchParams.get('c')}`);
+    try {
+      const p = await fetch(s.url, { headers: { Range: 'bytes=0-1023', 'User-Agent': s.ua } });
+      say(`plain fetch: ${p.status}, ${(await p.arrayBuffer()).byteLength} bytes`);
+      const me = await (await fetch('https://icanhazip.com')).text();
+      say(`this phone: ${me.trim().replace(/[0-9a-f]+[.:][0-9a-f]+$/i, 'x.x')}`);
+    } catch (e: any) {
+      say(`plain fetch: ${e.message}`);
+    }
     throw new Error(`fetch answered ${status}, ${size} of ${s.size} bytes`);
   }
   const ms = Date.now() - t;
   say(`file: ${(size / 1e6).toFixed(1)} MB in ${ms} ms (${((size * 8) / ms / 1000).toFixed(1)} Mbit/s)`);
   return path;
 }
-
-let playerReady: Promise<void> | null = null;
-const setupPlayer = () =>
-  (playerReady ||= (async () => {
-    await TrackPlayer.setupPlayer();
-    await TrackPlayer.updateOptions({
-      capabilities: [Capability.Play, Capability.Pause, Capability.SkipToNext, Capability.SkipToPrevious, Capability.SeekTo],
-    });
-  })());
 
 export default function App() {
   const [q, setQ] = useState('a-ha take on me');
@@ -62,8 +65,12 @@ export default function App() {
   const busy = useRef(false);
   const say = (s: string) => setLines(l => [...l.slice(-11), s]);
 
+  const [now, setNow] = useState<PlayerState | null>(null);
   useEffect(() => {
-    setupPlayer().catch(e => say(`player setup: ${e.message}`));
+    if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {
+      PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS).catch(() => {});
+    }
+    return onPlayer(setNow, e => say(`player FAILED: ${e.message}`));
   }, []);
 
   async function search() {
@@ -82,19 +89,16 @@ export default function App() {
     busy.current = true;
     const t = Date.now();
     try {
-      await setupPlayer();
       const s = songs[i];
       say(`— ${s.title}`);
       const path = await fetchSong(s.id, say);
-      await TrackPlayer.reset();
-      await TrackPlayer.add({ id: s.id, url: `file://${path}`, title: s.title, artist: s.artist, album: s.album, artwork: s.art, duration: s.len });
-      await TrackPlayer.play();
+      await Player.setQueue([{ id: s.id, url: `file://${path}`, title: s.title, artist: s.artist, album: s.album || '', artwork: s.art || '' }], 0);
       say(`playing after ${Date.now() - t} ms`);
       // the next one ready before it's needed
       const n = songs[i + 1];
       if (n) {
         const next = await fetchSong(n.id, say);
-        await TrackPlayer.add({ id: n.id, url: `file://${next}`, title: n.title, artist: n.artist, album: n.album, artwork: n.art, duration: n.len });
+        await Player.add([{ id: n.id, url: `file://${next}`, title: n.title, artist: n.artist, album: n.album || '', artwork: n.art || '' }]);
         say(`next ready: ${n.title}`);
       }
     } catch (e: any) {
@@ -125,6 +129,11 @@ export default function App() {
             </Pressable>
           )}
         />
+        <Pressable style={st.now} onPress={() => (now?.wanted ? Player.pause() : Player.play())}>
+          <Text style={st.nowText} numberOfLines={1}>
+            {now?.id ? `${now.playing ? '▶' : '❚❚'} ${songs.find(x => x.id === now.id)?.title || now.id}  ${Math.floor(now.position)} / ${Math.floor(now.duration)} s  (${now.index + 1} of ${now.count}, ${now.state})` : 'nothing playing'}
+          </Text>
+        </Pressable>
         <View style={st.log}>
           {lines.map((l, k) => (
             <Text key={k} style={st.logLine}>{l}</Text>
@@ -145,6 +154,8 @@ const st = StyleSheet.create({
   song: { paddingHorizontal: 14, paddingVertical: 10 },
   title: { color: '#fff', fontSize: 16 },
   sub: { color: '#999', fontSize: 13 },
+  now: { backgroundColor: '#1c2a1c', padding: 12 },
+  nowText: { color: '#fff', fontSize: 13 },
   log: { backgroundColor: '#000', padding: 8, minHeight: 150 },
   logLine: { color: '#8f8', fontFamily: 'monospace', fontSize: 11 },
 });
