@@ -60,7 +60,8 @@ Read `TODONT.md` before proposing anything structural.
   **The catalogue** (home, genres, the checked playlists with their songs) comes from this server: `catalog.js`
   writes `catalog.ndjson.gz` from the database (run like the seed, in a one-off container; 16.6 MB on 2026-12-12,
   not in git), and the app reads it into a SQLite database of its own (`Catalog.kt`; 113k lines in 2 s on a
-  Galaxy S22). It ships inside the app: put the file in `app/android/src/main/assets/` (gitignored) before building. A newer
+  Galaxy S22). It ships inside the app: the build fetches it from the server when it has a newer one (`fetchCatalog` in
+  `app/android/build.gradle.kts`, checked against its SHA-256; into `assets/`, gitignored). A newer
   one can be laid on a phone by hand (`adb push catalog.ndjson.gz /sdcard/Android/data/org.tommytube.app/files/`,
   then start the app again); fetching a fresh one is not built. `History.kt` keeps what was played, on the phone
   only; Home's "Recently played" and "You might like" (playlists holding most of the artists played and liked)
