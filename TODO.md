@@ -19,8 +19,9 @@
   entries on the Pi, while requests and streams go on (searches meanwhile see what's in so far). A Worker would only
   shorten that window; not needed unless starts get much longer.
 - **Library sync: built 2026-12-12, on the Pi** (`public/library.js`, `/api/library`; not Drive: TODONT). Tried in
-  Chrome against a second device played by curl: a like, a playlist and removals both ways. Still to check: the
-  iPhone and the PC with the owner's real libraries, and a Home Screen app next to Safari. Not synced: the queue,
+  Chrome against a second device played by curl: a like, a playlist and removals both ways. Confirmed the same day:
+  the iPhone's playlists showed in Chrome on the PC after a reload. Still to check: a change showing on an open
+  page without a reload (when it comes back into view, or within 5 minutes), and a Home Screen app next to Safari. Not synced: the queue,
   history, visited artists, downloads. A playlist is one entry (the newest change wins, whole): two devices
   adding songs to the same list while one is offline lose one side's additions; per-song entries if it happens.
 - **Offline playlists: built 2026-12-01 (`off` in `app.js`, `sw.js`).** Confirmed on the iPhone the same day:
