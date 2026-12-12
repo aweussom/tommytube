@@ -133,5 +133,8 @@ Read `TODONT.md` before proposing anything structural.
   being replaced (TODO.md "Standard parts").
 - **Page: no framework, no build step.** Plain JS modules in `public/`; avoiding a heavy JavaScript stack in the
   browser was the point, and still is.
+- **On `main`, never `git add -A` or `git commit -a` with new files about**: `app/` is on disk there too (the
+  app's build outputs, its catalogue, `local.properties`), and only branch `app` has the `.gitignore` for it.
+  Name the files. (2026-12-13: 1,363 build files went to GitHub that way and had to be force-pushed away.)
 - Deno permissions stay narrow (`deno.json` tasks and the systemd unit list them).
 - The radio station on the same Pi comes first: the unit runs at `Nice=5` with `MemoryMax=300M`.
