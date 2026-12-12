@@ -112,7 +112,7 @@ class PlaybackService : MediaSessionService() {
                     player.play()
                 }
             }
-            override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) skipped = 0 }
+            override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) { skipped = 0; Ask.clear() } }
             // a song left after half a minute or more was listened to: into the history
             override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
                 val item = old.mediaItem ?: return
@@ -124,8 +124,24 @@ class PlaybackService : MediaSessionService() {
                 (application as App).history.add(last.toSong())
                 // the end of the queue: a list has played its round, or radio was left to run out
                 if (!holding) return
+                val list = last.mediaMetadata.extras?.getBoolean("list") == true
+                // the radio kept back is ready: the player moves to its first song and waits there, so the lock screen
+                // shows what Play will start
+                val ready = spare
+                if (ready != null) {
+                    val n = player.mediaItemCount
+                    player.pause()
+                    add(ready, false)
+                    spare = null; holding = false
+                    if (player.mediaItemCount > n) {
+                        player.seekTo(n, 0)
+                        Ask.put(if (list) "The list has played through. Play starts its radio." else "Still listening? Play goes on.", if (list) "Start radio" else "Keep playing") { player.play() }
+                        return
+                    }
+                }
+                // it isn't: Play fetches it (go)
                 offer = true
-                if (last.mediaMetadata.extras?.getBoolean("list") == true) Ask.put("The list has played through. Play starts its radio.", "Start radio", ::go)
+                if (list) Ask.put("The list has played through. Play starts its radio.", "Start radio", ::go)
                 else Ask.put("Still listening? Play goes on.", "Keep playing", ::go)
             }
             // the listener did something: pressed play or pause, skipped, started something else
