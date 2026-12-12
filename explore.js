@@ -273,6 +273,8 @@ function view(j) {
   return {
     id: j.head.id, kind: "playlist", title: j.head.title, sub: j.head.sub, info: j.head.info, art: j.head.art,
     songs, total, checked: j.done, pending: j.done < total, left: j.res.filter((s) => s === null).length,
+    // what was left out, by name only: the page offers each as a search, the listener picks (the owner, 2026-12-12)
+    missing: j.head.tracks.filter((_, i) => j.res[i] === null).map((t) => ({ title: t.title, artist: t.artist })),
     arts: m4.length === 4 ? m4 : coverOf(j.head.id), at: j.at,
   };
 }

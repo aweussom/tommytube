@@ -72,6 +72,8 @@ h2.sec small, h2.sec a { font-weight: 600; color: var(--fg2); font-size: 13px; }
 .chips::-webkit-scrollbar { display: none; }
 .chips.wrap { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
 .chip { flex: none; padding: 7px 14px; border-radius: 16px; background: var(--bg3); font-size: 14px; white-space: nowrap; }
+.chips.missing { gap: 6px; margin-top: 8px; }
+.chips.missing .chip { white-space: normal; }
 .chip.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 
 /* the action row under a header: big green play on the right */

@@ -933,7 +933,8 @@ const pages = {
           <p class="finding">Finding the songs… ${a.songs.length} of ${a.total}</p>` : ""}
         <ul class="songs">${a.songs.map((s, i) => songRow(s, { l: L, i, num: a.kind === "album" ? i + 1 : 0 })).join("")}</ul>
         ${!a.pending && !a.songs.length ? `<p class="empty">No songs here.</p>` : ""}
-        ${!a.pending && a.left ? `<p class="note">${a.left === 1 ? "1 song isn't" : `${a.left} songs aren't`} on YouTube Music as the same recording, so ${a.left === 1 ? "it's" : "they're"} left out.</p>` : ""}
+        ${!a.pending && a.left ? `<p class="note">${a.left === 1 ? "1 song isn't" : `${a.left} songs aren't`} on YouTube Music as the same recording, so ${a.left === 1 ? "it's" : "they're"} left out.${a.missing?.length ? " Search for one to pick a version yourself:" : ""}</p>
+          ${a.missing?.length ? `<div class="chips wrap missing">${a.missing.map((t) => `<a class="chip" href="#/search/${encodeURIComponent(`${t.artist} ${t.title}`)}">${esc(t.artist)} – ${esc(t.title)}</a>`).join("")}</div>` : ""}` : ""}
         ${!a.pending && total ? `<p class="note">${a.songs.length} songs, ${fmt(total)}</p>` : ""}`;
     };
     const paintActs = () => {
