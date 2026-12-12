@@ -4,6 +4,7 @@ package org.tommytube.app
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import android.os.Bundle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -108,11 +109,16 @@ class PlayerUi : Player.Listener {
 
 }
 
-fun MediaItem.toSong() = Song(mediaId, mediaMetadata.title?.toString() ?: "", mediaMetadata.artist?.toString() ?: "",
-    album = mediaMetadata.albumTitle?.toString() ?: "", art = mediaMetadata.artworkUri?.toString() ?: "")
+fun MediaItem.toSong(): Song {
+    val m = mediaMetadata
+    val x = m.extras
+    return Song(mediaId, m.title?.toString() ?: "", m.artist?.toString() ?: "", x?.getString("artistId") ?: "",
+        m.albumTitle?.toString() ?: "", x?.getString("albumId") ?: "", x?.getInt("len") ?: 0, m.artworkUri?.toString() ?: "")
+}
 
 /** a song as the player's item; the service gives it its URI */
 fun Song.toItem(): MediaItem = MediaItem.Builder().setMediaId(id).setUri("tt://song/$id").setMediaMetadata(
     MediaMetadata.Builder().setTitle(title).setArtist(artist).setAlbumTitle(album)
-        .setArtworkUri(if (art.isEmpty()) null else Uri.parse(art)).build(),
+        .setArtworkUri(if (art.isEmpty()) null else Uri.parse(art))
+        .setExtras(Bundle().apply { putString("artistId", artistId); putString("albumId", albumId); putInt("len", len) }).build(),
 ).build()

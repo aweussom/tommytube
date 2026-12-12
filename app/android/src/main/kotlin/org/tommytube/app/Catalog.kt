@@ -15,6 +15,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import org.tommytube.core.Card
 import org.tommytube.core.Collection
 import org.tommytube.core.Family
 import org.tommytube.core.Page
@@ -30,18 +31,39 @@ import java.util.zip.GZIPInputStream
 class Catalog(context: Context) {
     private val json = Json { ignoreUnknownKeys = true }
     private val prefs = context.getSharedPreferences("catalog", Context.MODE_PRIVATE)
-    private val helper = object : SQLiteOpenHelper(context, "catalog.db", null, 1) {
+    private val helper = object : SQLiteOpenHelper(context, "catalog.db", null, 2) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL("CREATE TABLE page (key TEXT PRIMARY KEY, json TEXT NOT NULL)")
             db.execSQL("CREATE TABLE list (id TEXT PRIMARY KEY, title TEXT, sub TEXT, info TEXT, arts TEXT, songs TEXT)")
             db.execSQL("CREATE TABLE song (n INTEGER PRIMARY KEY, id TEXT, title TEXT, artist TEXT, artistId TEXT, album TEXT, albumId TEXT, len INTEGER, art TEXT)")
+            db.execSQL("CREATE INDEX song_artist ON song (artistId)")
+            // which playlists a song is in: what the suggestions are made from
+            db.execSQL("CREATE TABLE member (n INTEGER, list TEXT)")
+            db.execSQL("CREATE INDEX member_n ON member (n)")
         }
-        override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) {}
+        // the catalogue is a copy: a new layout starts empty and the file is read in again
+        override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) {
+            for (t in listOf("page", "list", "song", "member")) db.execSQL("DROP TABLE IF EXISTS $t")
+            onCreate(db)
+            prefs.edit().clear().apply()
+        }
     }
 
     /** when the catalogue here was made (0: there is none); the screens read again when it changes */
     var at by mutableLongStateOf(prefs.getLong("at", 0))
         private set
+
+    /** the catalogue that came with the app (assets/catalog.ndjson.gz), read in when it is newer than the one here */
+    fun importAsset(context: Context) {
+        val name = "catalog.ndjson.gz"
+        if (context.assets.list("")?.contains(name) != true) return
+        val made = context.assets.open(name).use { GZIPInputStream(it).bufferedReader(Charsets.UTF_8).readLine() }
+            ?.let { json.parseToJsonElement(it)["at"].num()?.toLong() } ?: return
+        if (made <= prefs.getLong("at", 0)) return
+        val t0 = System.currentTimeMillis()
+        val n = context.assets.open(name).use(::import)
+        android.util.Log.i("tt", "catalog: the app's own, $n lines in ${System.currentTimeMillis() - t0} ms")
+    }
 
     /** read a catalogue file in, if it isn't the one already here */
     fun importIfNew(file: File) {
@@ -61,7 +83,7 @@ class Catalog(context: Context) {
         var made = 0L
         db.beginTransaction()
         try {
-            for (t in listOf("page", "list", "song")) db.delete(t, null, null)
+            for (t in listOf("page", "list", "song", "member")) db.delete(t, null, null)
             var n = 0L
             val v = ContentValues()
             GZIPInputStream(gz, 1 shl 16).bufferedReader(Charsets.UTF_8).forEachLine { line ->
@@ -80,6 +102,8 @@ class Catalog(context: Context) {
                         for (k in listOf("id", "title", "sub", "info")) v.put(k, e[k].str() ?: "")
                         v.put("arts", e["arts"].toString()); v.put("songs", e["songs"].toString())
                         db.insert("list", null, v)
+                        val id = e["id"].str() ?: ""
+                        for (s in e["songs"].arr().mapNotNull { it.num()?.toLong() }.distinct()) { v.clear(); v.put("n", s); v.put("list", id); db.insert("member", null, v) }
                     }
                     e is JsonArray -> {
                         v.put("n", n++)
@@ -105,6 +129,20 @@ class Catalog(context: Context) {
     fun home(): Page? = text("SELECT json FROM page WHERE key = 'home'")?.let { json.decodeFromString(Page.serializer(), it) }
     fun genre(id: String): Page? = text("SELECT json FROM page WHERE key = ?", "genre:$id")?.let { json.decodeFromString(Page.serializer(), it) }
     fun families(): List<Family> = text("SELECT json FROM page WHERE key = 'families'")?.let { json.decodeFromString(ListSerializer(Family.serializer()), it) } ?: emptyList()
+
+    /** the playlists with most songs by these artists (artist id -> weight), best first, as cards */
+    fun listsWith(artists: Map<String, Int>, limit: Int = 12): List<Card> {
+        if (artists.isEmpty()) return emptyList()
+        val top = artists.entries.sortedByDescending { it.value }.take(30)
+        val score = "SUM(CASE s.artistId ${top.joinToString(" ") { "WHEN ? THEN ${it.value}" }} END)"
+        val ids = top.map { it.key }
+        val sql = "SELECT l.id, l.title, l.sub, l.arts FROM member m JOIN song s ON s.n = m.n JOIN list l ON l.id = m.list " +
+            "WHERE s.artistId IN (${ids.joinToString(",") { "?" }}) GROUP BY m.list HAVING COUNT(DISTINCT s.artistId) >= ? ORDER BY $score DESC LIMIT $limit"
+        // a playlist must hold at least two of the artists, when there are that many to go by
+        return helper.readableDatabase.rawQuery(sql, (ids + (if (ids.size >= 2) "2" else "1") + ids).toTypedArray()).use { c ->
+            buildList { while (c.moveToNext()) add(Card(c.getString(0), "playlist", c.getString(1), c.getString(2), arts = json.decodeFromString(ListSerializer(String.serializer()), c.getString(3)))) }
+        }
+    }
 
     /** a playlist with its songs, and its four covers */
     fun list(id: String): Pair<Collection, List<String>>? {

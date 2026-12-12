@@ -67,6 +67,14 @@ class PlaybackService : MediaSessionService() {
                 }
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) skipped = 0 }
+            // a song left after half a minute or more was listened to: into the history
+            override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+                val item = old.mediaItem ?: return
+                if (old.mediaItemIndex != new.mediaItemIndex && old.positionMs >= 30_000) (application as App).history.add(item.toSong())
+            }
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_ENDED) player.currentMediaItem?.let { (application as App).history.add(it.toSong()) }
+            }
             // the last song of the queue has started: its radio is added behind it, so the music doesn't stop
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                 val id = item?.mediaId ?: return

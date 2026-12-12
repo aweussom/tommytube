@@ -4,3 +4,5 @@ local.properties
 .kotlin/
 *.iml
 .idea/
+# the catalogue that ships in the app: made by catalog.js on the server, too big for git
+android/src/main/assets/catalog.ndjson.gz

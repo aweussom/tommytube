@@ -20,7 +20,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.platform.LocalContext
+import org.tommytube.core.Card
 import org.tommytube.core.Page
+import org.tommytube.core.Shelf
 
 @Composable
 private fun NoCatalog() {
@@ -40,7 +43,21 @@ private fun PageView(ui: Ui, page: Page, title: String) {
 @Composable
 fun HomePage(ui: Ui, catalog: Catalog) {
     if (catalog.at == 0L) return NoCatalog()
-    Loaded("home${catalog.at}", { withContext(Dispatchers.IO) { catalog.home() ?: Page() } }) { PageView(ui, it, "") }
+    val app = LocalContext.current.applicationContext as App
+    Loaded("home${catalog.at}:${app.history.plays}:${ui.lib.likes.size}", {
+        withContext(Dispatchers.IO) {
+            val page = catalog.home() ?: Page()
+            // this listener's own shelves first: what was played, and playlists with most of the artists played and liked
+            val recent = app.history.recent()
+            val artists = app.history.artists().toMutableMap()
+            for (s in ui.lib.likes) if (s.artistId.isNotEmpty()) artists[s.artistId] = (artists[s.artistId] ?: 0) + 3
+            val own = listOf(
+                Shelf("Recently played", recent.map { Card(it.id, "video", it.title, it.artist, it.art) }),
+                Shelf("You might like", catalog.listsWith(artists)),
+            ).filter { it.items.isNotEmpty() }
+            page.copy(shelves = own + page.shelves)
+        }
+    }) { PageView(ui, it, "") }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
