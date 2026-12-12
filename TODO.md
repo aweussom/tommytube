@@ -107,7 +107,6 @@
   `server/sabr/` is the reference; it's large (BotGuard in jsdom), so not before it's needed.
 - A daily `deno task check` on the Pi (cron/systemd timer) that tells you when YouTube changed something.
 
-<<<<<<< HEAD
 ## The app (`app/`, branch `app`)
 
 - Android's backup of the library and the history is switched on, not yet seen to restore (reinstall, or
@@ -127,12 +126,11 @@
 - A name and a package id of its own before anyone else installs it; a signing key of its own; its own repository.
 - The catalogue's address is the Pi (`CATALOG` in `App.kt`, `fetchCatalog` in the build): to a static host later.
 - The queue opens at its top, not at the playing song. Icons are text glyphs.
-=======
+
 ## The old compilations (`compilations.js`)
 
 - Lengths for Absolute Music's tracks from MusicBrainz (it has 58 of the 60 Norwegian albums), so most are verified
   by the full rule; and the children's series from there ("Absolute Kidz", 33 albums, mostly the Swedish pressings;
   "Absolute Kids", Norway 2000). MusicBrainz answered 503, then nothing, on 2026-12-12 after ~10 requests: go slower.
 - How many of the 1,110 tracks were found, and a look at what the loose rule let through.
->>>>>>> main
 
