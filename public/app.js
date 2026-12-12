@@ -287,11 +287,14 @@ function playList(songs, i = 0, from = "") {
 
 /** play one song, then its radio */
 function playRadio(song, from) {
+  const same = cur()?.id === song.id && P.loaded && !audio.paused; // it's playing now: it plays on, only the queue changes
   P.queue = [slim(song)];
   P.i = 0;
   P.from = from || `${song.title} radio`;
   P.radioFor = "";
-  load(true);
+  toast(`Starting ${song.title} radio…`);
+  if (same) { saveQueue(); paintNow(); }
+  else load(true);
   extendWithRadio(song);
 }
 
@@ -593,7 +596,7 @@ addEventListener("popstate", () => {
 });
 const closeTop = () => history.state?.layer ? history.back() : closeLayers();
 
-/** items: [icon, label, action, class?]; the action runs once the sheet has closed */
+/** items: [icon, label, action, class?, inTap?]; the action runs once the sheet has closed, inTap at the tap */
 function openSheet(head, items) {
   $("#sheet-box").innerHTML = head + items.map(([ic, label, , cls], k) =>
     `<button class="item${cls ? " " + cls : ""}" data-k="${k}" role="menuitem">${icon(ic)}<span>${esc(label)}</span></button>`).join("");
@@ -603,6 +606,7 @@ function openSheet(head, items) {
     const b = e.target.closest("button.item");
     if (!b) return;
     afterSheet = items[+b.dataset.k][2];
+    items[+b.dataset.k][4]?.(); // what must happen in the tap itself (iOS: sound may only start there)
     history.back(); // the sheet closes first and popstate then acts, so a "go" isn't undone by this back
   };
 }
@@ -619,7 +623,7 @@ function songSheet(s, from = "", mine = "") {
     [lib.onAList(s.id) ? "added" : "add", lib.onAList(s.id) ? "Add to another playlist" : "Add to playlist", () => addSheet(s, from)],
     ["playNext", "Play next", () => playNextUp(s)],
     ["queueAdd", "Add to queue", () => addToQueue(s)],
-    ["radio", "Start radio", () => playRadio(s)],
+    ["radio", "Start radio", () => playRadio(s), "", prime],
     s.albumId && ["album", "Go to album", () => go(`#/album/${s.albumId}`)],
     s.artistId && ["person", "Go to artist", () => go(`#/artist/${s.artistId}`)],
     [liked ? "heart" : "heartLine", liked ? "Remove from liked songs" : "Add to liked songs", () => { lib.toggleLike(s); markRows(s.id); if (cur()) paintNow(); onDislikedPage(); }],
