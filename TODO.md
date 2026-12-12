@@ -166,7 +166,9 @@
   (31 of the 34 albums kept; three not yet). 24 of the kept albums were saved before the left-out songs were
   named, so they show the count but no names until rechecked (opened, or the nightly crawl). Still to do: a look
   at what the loose rule let through.
-- **Mr Music** (the owner's wife, 2026-12-12: there was that series too): track lists being gathered from
-  MusicBrainz (scratch script, as for the others); what there is, and whether Norway's editions are there, not
-  known yet.
+- **Mr Music** (the owner's wife, 2026-12-12: there was that series too). Gathered from MusicBrainz the same
+  evening (scratch script, kept outside the repo): about 300 Swedish releases 1988–2016, 4,452 tracks, all but 23
+  with a length; none from Norway. Mostly "Mr Music Hits" (about 185, monthly), then "Plus" (30), "Dansband" (12),
+  "Country" (8) and the early numbered ones (about 23); a few listed twice under two spellings, and a dozen
+  unrelated titles to drop. Not in the server yet: which of the series to take is the owner's to say.
 
