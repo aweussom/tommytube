@@ -113,8 +113,19 @@
 - Built 2026-12-12, not yet seen on the phone: 👎 (a disliked song is passed by in a queue and never comes from a
   radio or a mix; `Library.kt`), Repeat (all, one song; the player's own repeat mode), and nothing live or video
   unasked (`Music.unasked`: radio, mixes, an artist's radio and shuffle; a song picked or in a list plays as it is).
-- Downloads to keep (offline), the web page's saved lists, the library's sync with the Pi (after the move to a
-  repository of its own), Norwegian radio stations (Radio Browser).
+- Downloads to keep (offline), the library's sync with the Pi (after the move to a repository of its own),
+  Norwegian radio stations (Radio Browser).
+- Possibly later: saving a catalogue playlist to the library, as the page does (the owner, 2026-12-12: doesn't
+  think he wants it).
+- **Chromecast** (the owner, 2026-12-12: must have). Nothing tried. The plan: Media3's `media3-cast` (`CastPlayer`,
+  Google's Default Media Receiver, so no receiver of our own to register), and the phone serving the song's file
+  to the Chromecast over the home network (a small HTTP server in the app, Range requests answered): the app
+  already fetches every song whole to a file, and a googlevideo URL can't be handed on (it needs the Range header
+  and the asker's address). To find out: Opus in WebM on the Chromecast at hand (AAC as the fallback), the queue
+  and next song while casting, what the phone's battery saver does to the server.
+- **Xbox**: the Android app can't be built for it (Xbox runs UWP apps, no Android). The page in the Xbox's Edge is
+  the way that exists; whether it plays on when Edge is left is not known. A packaged web app (PWABuilder, Store
+  or Dev Mode) is the next step if it doesn't.
 - **Signing in with the listener's Google account, for Premium's better audio** (the owner has YouTube Premium
   Family, 2026-12-12). Signed out the app gets Opus ~130 kbit/s (itag 251) or AAC 128 (140); Premium is
   said to add AAC 256 (itag 141) and Opus 256 (774) on the YouTube Music clients (from memory, not looked up). To find out first: which player client
