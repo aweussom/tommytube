@@ -107,6 +107,13 @@
   `server/sabr/` is the reference; it's large (BotGuard in jsdom), so not before it's needed.
 - A daily `deno task check` on the Pi (cron/systemd timer) that tells you when YouTube changed something.
 
+## Playing
+
+- **A radio made from a playlist's content, when the playlist has played its round** (the owner, 2026-12-12: to
+  think about). Now a list stops after one round, on the page and in the app; the app plays radio on only after
+  a song picked from search. What it would be made from: the list's artists (the stations of `explore.stationPools`
+  take one artist), or YouTube Music's radio on its last song.
+
 ## The old compilations (`compilations.js`)
 
 - Lengths for Absolute Music's tracks from MusicBrainz (it has 58 of the 60 Norwegian albums), so most are verified
