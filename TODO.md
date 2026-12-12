@@ -220,3 +220,25 @@
   their numbers aren't the same discs. Which to take is the owner's to say.
 - **"Now That's What I Call Music!"**: the British ones (the owner: those were the ones sold here). MusicBrainz'
   search kept answering 503 and 400 on 2026-12-12; to be fetched again.
+
+## TommyTube as the player, the sources replaceable (the owner, 2026-12-13; not started)
+
+- The streaming services are all taking AI music out; TommyTube should take it in. **The default source becomes
+  the owner's own AI music** (Tommy RadioAI, the repository `i-want-nyhetene-pa-nordnorsk`: its jukebox on
+  `:8791`, songs in a tree `music/<service>/<family>/<genre>/<artist>/<release>/<id>/`). **YouTube is something
+  the user turns to themselves, by editing the address the player calls** to a TommyTube server of their own.
+  What is handed out then has no grey area in it.
+- TommyTube then is also **the radio player for Tommy RadioAI**: its channels (`/api/channels`, `/live.m3u8`,
+  `/api/now`) belong in the player, on top.
+- The contract between player and source: **this server's own API** (`home`, `genre`, `search`, `album`,
+  `artist`, `radio`, `stream/<id>`, `library`; the table in README), not YouTube's answers (deeply nested, changed
+  without notice; a source imitating them would write fake answers only for our parsers to unpack). The radio's
+  server gets these routes beside the ones it has (it is in use, and Python); it isn't rebuilt.
+- To settle: the Android app doesn't use a server today (it talks to YouTube on the phone), so it needs a second
+  source that speaks this API to an address (then it can play through the Pi at home too). The page comes from
+  the same server as the API, behind the sign-in: simplest is that every source serves the same page, and
+  "another source" is another address; a chooser inside the page needs CORS and a sign-in across sites. Home and
+  the genre pages have no Apple side for AI music; they are made from the tree. Other people's AI music means
+  uploads, moderation and rights: later.
+- This turns the naming plan round: not the older TommyTube renamed "tubai" (CLAUDE.md), but one TommyTube with
+  sources. The jukebox's code hasn't been read, only its routes and README.
