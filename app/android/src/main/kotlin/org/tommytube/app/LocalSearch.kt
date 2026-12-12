@@ -87,11 +87,12 @@ class LocalSearch(private val catalog: Catalog) {
             val n = songNs.map { it.item }
             list.mapIndexed { i, s -> s to (score[n.getOrNull(i)] ?: 0f) * boost(s.title) }.sortedByDescending { it.second }.take(25).map { it.first }
         }
-        // a numbered series ("Absolute Music 1" … 60) scores alike: those come whole and in their own order (1 2 3 … 10 11)
+        // a numbered series ("Absolute Music 1" … 60) scores alike: comes whole and in its own order (1 2 3 … 10 11), where its best hit stands
         val scored = full.filter { it.kind == "playlist" }.map { h -> b.lists[h.item].let { it to h.score * boost(it.title) } }.sortedByDescending { it.second }.take(80)
-        var run = 0; var first = 0f
-        val playlists = scored.map { (c, s) -> if (run == 0 || first - s > 0.1f * first) { run++; first = s }; Triple(run, c, s) }
-            .sortedWith(compareBy<Triple<Int, Card, Float>> { it.first }.thenComparator { x, y -> natural(x.second.title, y.second.title) }).map { it.second }
+        val stem = { c: Card -> c.title.replace(Regex("\\d+"), "#") }
+        val at = HashMap<String, Int>()
+        scored.forEachIndexed { i, (c, _) -> at.putIfAbsent(stem(c), i) }
+        val playlists = scored.map { it.first }.sortedWith(compareBy<Card> { at[stem(it)] }.thenComparator { x, y -> natural(x.title, y.title) })
         return LocalHits(
             ranked("genre", 6, { b.genres[it] }, { it.title }),
             ranked("artist", 10, { b.artists[it] }, { it.title }) { 1 + log10(b.counts[it].coerceAtLeast(1).toFloat()) },
