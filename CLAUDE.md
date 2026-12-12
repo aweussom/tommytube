@@ -36,6 +36,11 @@ Read `TODONT.md` before proposing anything structural.
   2026-12-12: it only matters to a new installation). From the development machine: `deploy/seed-refresh.sh`
   (a one-off container on 9c98 while the server keeps going, SQLite WAL lets both read; written to /tmp so the
   Pi's git tree stays clean for `git pull`), then commit. Documented only here and in the script (the owner's wish).
+- `catalog.js` + `deploy/catalog.sh`: **the catalogue for the app** (branch `app`): every verified playlist with
+  its songs, home and the genres as `state/catalog/catalog.ndjson.gz`, and `catalog.json` with its time, size and
+  SHA-256. From pi's crontab on 9c98 at 05:10, in a one-off container (not in the server: too much memory);
+  `main.js` serves `/catalog/` and the Caddyfile leaves it open (the app can't sign in; it holds what the public
+  seed holds). Its log: `state/catalog.log`.
 - **Backup**: `deploy/backup.sh` from pi's crontab on 9c98 at 04:30: `sqlite3 .backup` of the database, gzipped,
   by rclone to the owner's Google Drive (the remote is named `tommytube-backup` on 9c98, so the crontab line sets `TT_BACKUP_REMOTE=tommytube-backup:tommytube-backup`; Drive keeps the earlier nights as versions).
   Its log: `state/backup.log`. The script says how to set it up and how to get a copy back.

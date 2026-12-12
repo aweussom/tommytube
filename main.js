@@ -327,6 +327,8 @@ app.get("/api/:name", async (c) => {
 app.get("/stream/:id{[\\w-]{11}}", (c) => audio(c.req.raw, c.req.param("id")));
 app.all("/api/*", (c) => c.json({ error: "not found" }, 404));
 app.all("/stream/*", (c) => c.json({ error: "not found" }, 404));
+// the catalogue for the app (catalog.js, made nightly into state/catalog/); before etag(), which would hash 17 MB
+for (const f of ["catalog.json", "catalog.ndjson.gz"]) app.get(`/catalog/${f}`, serveStatic({ root: STATE }));
 app.use("/*", etag(), async (c, next) => { await next(); c.header("Cache-Control", "no-cache"); });
 // relative to the working directory, which is the app's (Docker: /app; systemd: WorkingDirectory)
 app.get("/*", serveStatic({ root: "./public" }));
