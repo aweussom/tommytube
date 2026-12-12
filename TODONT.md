@@ -166,3 +166,16 @@ vacuum, and `autoVacuum: false`.
   a Range, our `/stream` passes each piece on as it comes (`up.body`), and the player asks again with a Range if one
   is cut. No `stream` errors in the server's log in the 72 hours before. The bot-check pause (#184) we already have
   in a stricter form: the first wall stops all background work for 24 h.
+
+## Syncing the library through the owner's Google Drive
+
+- **Tried:** not built; it was the plan in TODO.md from 2026-12-01 (Google sign-in in the page, scope
+  `drive.appdata`, one file merged entry by entry), from before the site had sign-in.
+- **Verdict:** the Pi keeps it instead (2026-12-12, the owner: "no problem with storing it in SQLite on the Pi").
+- **Why not:** since oauth2-proxy the Pi already knows who is signed in, so a table in the database is all it
+  takes. Drive would need a second sign-in in the page (oauth2-proxy's own is `profile email` and stays in the
+  proxy), an access token that lasts an hour with no refresh token in a browser (asked for again in the
+  background, expected to be fragile in an iPhone Home Screen app; not measured), every address registered as a
+  JavaScript origin (the plain-HTTP LAN one can't be), Google's script in the page, and a Drive consent from each
+  person in the house. What Drive had and the Pi lacks is surviving a dead SD card: a backup of the database
+  covers that.

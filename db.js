@@ -6,6 +6,7 @@
 //   lists    playlist id         -> a checked Apple playlist  (explore.js applePlaylist)
 //   pages    cache key           -> { at, v }                 answers kept across restarts (main.js cached)
 //   meta     "crawl"             -> the background's day count and pause (explore.js bg)
+//   library  e-mail address      -> a signed-in person's library, synced between their devices (public/library.js)
 //
 // The callers keep their data in memory (Maps) and read from there; this file is where it survives a restart.
 // Writes are queued and committed together once a minute (and on shutdown: flush()), so the walk's one lookup a
@@ -13,7 +14,7 @@
 // The JSON files of earlier versions are imported once, then moved to state/json-before-sqlite/.
 import { DatabaseSync } from "node:sqlite";
 
-const KINDS = ["found", "covers", "lists", "pages", "meta"];
+const KINDS = ["found", "covers", "lists", "pages", "meta", "library"];
 let db = null, queue = new Map(), timer = 0, log = console.log;
 
 export function open(dir, logger = console.log) {

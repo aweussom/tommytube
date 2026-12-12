@@ -42,6 +42,12 @@ Read `TODONT.md` before proposing anything structural.
   ```
   then commit. (Not `docker compose exec`: `seed/` is in the image, not on the volume, and `/app` isn't the
   container user's.) Documented only here (the owner's wish).
+- `public/library.js`: **the library's sync** (likes, dislikes, saved lists, own playlists), pure, shared by the
+  page (`sync` in `app.js`; `store.set` stamps every change) and the server (`POST /api/library`, kind `library` in
+  the database, one document per e-mail address from `X-Auth-Request-Email`). Newest entry wins, removals are kept
+  as entries; a device sends its changes and the rev it saw, and gets what it lacks (`test/library_test.js`).
+  A new page file must also be in `sw.js` `FILES` and the Caddyfile's `@open`; a changed Caddyfile needs
+  `docker compose restart caddy` (a single-file mount doesn't follow `git pull`).
 - `notify.js`: mail to the owner by **nodemailer** over SMTP (Gmail by default; `deno task alert-test`); does nothing unless configured.
 - `check.js`: the live check. Run it on the Pi after any change to `yt.js` or `music.js`.
 

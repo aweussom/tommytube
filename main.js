@@ -11,7 +11,9 @@ import * as db from "./db.js";
 import { Hono } from "hono";
 import { etag } from "hono/etag";
 import { getConnInfo, serveStatic } from "hono/deno";
+import { bodyLimit } from "hono/body-limit";
 import { GENRES } from "./public/genres.js";
+import * as library from "./public/library.js";
 
 const env = (k, d) => Deno.env.get(k) ?? d;
 const PORT = Number(env("TT_PORT", "8796"));
@@ -298,6 +300,24 @@ const clientList = () => [...clients].filter(([, c]) => Date.now() - c.seen < 24
 const app = new Hono();
 app.use("/api/*", async (c, next) => { await next(); c.header("Cache-Control", "no-store"); });
 app.get("/api/me", (c) => c.json({ email: c.req.header("x-auth-request-email") || "" }));
+// The library (likes, dislikes, saved lists, own playlists) of whoever is signed in, the same on all their devices:
+// a device posts what it changed and the rev it last saw, and gets what it's missing (public/library.js). Kept in
+// the database per e-mail address, written at once (a person's tap, not the walk). Without sign-in (Tailscale, the
+// LAN address) it is TT_LIBRARY_USER's, if set: the household's own devices then share that library; unset, there
+// is nobody to keep it for: "off", and the device keeps its own.
+app.post("/api/library", bodyLimit({ maxSize: 4 << 20, onError: (c) => c.json({ error: "too big" }, 413) }), async (c) => {
+  const who = (c.req.header("x-auth-request-email") || env("TT_LIBRARY_USER", "")).toLowerCase();
+  if (!who) return c.json({ off: true });
+  const body = await c.req.json().catch(() => null);
+  if (!body || typeof body !== "object") return c.json({ error: "bad body" }, 400);
+  if (body.who && body.who !== who) return c.json({ who, other: true }); // the device holds someone else's library
+  const doc = db.get("library", who) || { rev: 0 };
+  if (library.take(doc, body.changes)) {
+    db.put("library", who, doc);
+    db.flush();
+  }
+  return c.json({ who, rev: doc.rev, entries: library.since(doc, Number(body.have) || 0) });
+});
 app.get("/api/:name", async (c) => {
   const name = c.req.param("name");
   if (!Object.hasOwn(api, name)) return c.json({ error: "unknown" }, 404);

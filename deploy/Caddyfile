@@ -26,7 +26,7 @@
 		}
 	}
 
-	@open path /app.js /app.css /genres.js /sw.js /manifest.webmanifest /icon.svg /icon-192.png /icon-512.png /favicon.ico
+	@open path /app.js /app.css /genres.js /library.js /sw.js /manifest.webmanifest /icon.svg /icon-192.png /icon-512.png /favicon.ico
 	handle @open {
 		reverse_proxy tommytube:8796
 	}

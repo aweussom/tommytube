@@ -18,10 +18,11 @@
   (`search.js` put) instead of rebuilt; the one full build at start runs in steps of 300 docs, 25 s for ~147k
   entries on the Pi, while requests and streams go on (searches meanwhile see what's in so far). A Worker would only
   shorten that window; not needed unless starts get much longer.
-- **Sync the library across devices** the way TommyTube does: Google sign-in in the page (scope `drive.appdata`),
-  one file in a hidden folder on the owner's own Drive, merged entry by entry with timestamps (newest wins, a
-  removal keeps its stamp). Covers likes, dislikes, own playlists, saved lists. Needs the Tailscale address added
-  as an Authorized JavaScript origin on the OAuth client, and the client id as a setting for others.
+- **Library sync: built 2026-12-12, on the Pi** (`public/library.js`, `/api/library`; not Drive: TODONT). Tried in
+  Chrome against a second device played by curl: a like, a playlist and removals both ways. Still to check: the
+  iPhone and the PC with the owner's real libraries, and a Home Screen app next to Safari. Not synced: the queue,
+  history, visited artists, downloads. A playlist is one entry (the newest change wins, whole): two devices
+  adding songs to the same list while one is offline lose one side's additions; per-song entries if it happens.
 - **Offline playlists: built 2026-12-01 (`off` in `app.js`, `sw.js`).** Confirmed on the iPhone the same day:
   a list downloaded and played in flight mode; per-song marks and the progress bar show; pictures were missing
   and are now kept too (confirmed offline in Chrome and on the iPhone). Still to check: a 100-song list, seeking on

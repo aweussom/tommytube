@@ -136,7 +136,8 @@ without `--install` later. If a phone can't open the address: switch Tailscale o
 | `TT_COOKIE_DOMAIN`, `TT_REDIRECT_DOMAINS` | (none) | one sign-in for other sites under the name (`deploy/sites/example.caddy.txt`), e.g. `music.example.org` and `.music.example.org:8443` |
 | `TT_UID`, `TT_GID` | `1000` | the user the server runs as (owner of `./state`) |
 | `TT_CRAWL` | `on` | `off`: no crawl of the genre pages (a second installation at the same home address) |
-| `TT_STATE` | `./state` | `tommytube.db`: visitor identity, verified songs, checked playlists, covers, pages |
+| `TT_LIBRARY_USER` | (none) | whose library a device without sign-in (Tailscale, LAN) shares: an e-mail address |
+| `TT_STATE` | `./state` | `tommytube.db`: visitor identity, verified songs, checked playlists, covers, pages, each person's library |
 
 ### Develop
 
@@ -164,14 +165,17 @@ dropped, and why; `TODO.md` what's next.
   Library shows what's downloaded and the space used. Tap ⬇ again to remove it.
 - 👎 on the playing song skips it after 2.5 s; tap 👎 again or ♡ in that time to keep it. Library has the
   Disliked songs too.
-- A Home Screen app on iPhone has its own storage, apart from Safari's: likes and playlists made in one don't
-  show in the other (until the Drive sync in `TODO.md`).
+- A Home Screen app on iPhone has its own storage, apart from Safari's; signed in, both show the same library
+  (below), but downloads and the queue are each one's own.
 - Previous (in the app and on the lock screen): back to the start of the song; pressed again within 3 s, the
   song before.
 - Open pages update themselves after a deploy, at the next pause (never mid-song), and carry on from the same
   place. The build a page runs is at the bottom of Library.
-- Likes, dislikes, playlists and history are kept in each browser (localStorage), so each device has its own
-  library for now; syncing them through your own Google Drive is planned (`TODO.md`).
+- **The same library on every device you sign in on**: likes, dislikes, your playlists and saved lists are kept
+  on the server for your Google account and follow you (a change shows on the others within minutes, or when the
+  page is opened). What a device had before is merged in. The queue, history and downloads stay each device's own.
+  Without sign-in (Tailscale, the LAN address) each browser keeps its own library, unless `TT_LIBRARY_USER` says
+  whose it is.
 - Library also shows who's signed in, with Sign out.
 
 ## API
@@ -224,6 +228,7 @@ Times are Europe/Oslo, from the commits.
   instead of being rebuilt whole, and the suggestions while typing are back.
 - **2026-12-03 10:05** — A second site behind the same sign-in: `karaoke.`, a karaoke player on another machine at
   home, for a son's new band; one Google sign-in for both.
+- **2026-12-12** — The same library on every device: likes, dislikes and playlists follow the Google account.
 
 ## License
 

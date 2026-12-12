@@ -1,6 +1,7 @@
 // TommyTube's page: search, albums, artists, and a player that keeps going on a locked phone.
 // No framework; the server (main.js) answers /api/* and /stream/<id>.
 import { FAMILIES, GENRES } from "./genres.js";
+import * as L from "./library.js";
 
 // ---------------------------------------------------------------- small things
 const $ = (s, el = document) => el.querySelector(s);
@@ -12,10 +13,14 @@ const fmt = (n) => {
 };
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem("tt." + k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem("tt." + k, JSON.stringify(v)); } catch { /* private mode, full */ } },
+  put(k, v) { try { localStorage.setItem("tt." + k, JSON.stringify(v)); } catch { /* private mode, full */ } },
+  /** as put; a change to the library (likes, dislikes, saved, playlists) is also stamped and sent to the Pi */
+  set(k, v) { if (L.KINDS.includes(k)) sync.noted(k, v); store.put(k, v); },
 };
-async function api(what, params = {}) {
-  const r = await fetch(`/api/${what}?${new URLSearchParams(params)}`);
+/** GET /api/<what>?params, or POST with `body` as JSON */
+async function api(what, params = {}, body) {
+  const r = await fetch(`/api/${what}?${new URLSearchParams(params)}`,
+    body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
   // signed out (sign-in with Google by oauth2-proxy, compose.yaml): to Google and back to this page
   if (r.status === 401) { location.href = `/oauth2/sign_in?rd=${encodeURIComponent("/" + location.hash)}`; throw new Error("signing in"); }
   const j = await r.json().catch(() => ({}));
@@ -130,6 +135,68 @@ function freeName(base) {
   return `${base} ${n}`;
 }
 const slim = (s) => ({ id: s.id, title: s.title, artist: s.artist || "", artistId: s.artistId || "", album: s.album || "", albumId: s.albumId || "", len: s.len || 0, art: s.art || "" });
+
+// ---------------------------------------------------------------- the same library on every device
+// The Pi keeps the library of whoever is signed in (library.js says how; main.js /api/library). This device sends
+// what it changed and gets what the others changed: a moment after each change, when the page starts or comes
+// back into view, and every few minutes. Without sign-in (Tailscale, the LAN address) the Pi answers "off" and the
+// library stays this device's own.
+const sync = {
+  timer: 0, busy: false, again: false,
+  lists: () => Object.fromEntries(L.KINDS.map((k) => [k, store.get(k, [])])),
+  /** store.set is about to write a library list */
+  noted(kind, after) {
+    const stamps = store.get("stamps", {});
+    if (L.note(stamps, kind, store.get(kind, []), after)) { store.put("stamps", stamps); sync.soon(); }
+  },
+  soon() { clearTimeout(sync.timer); sync.timer = setTimeout(sync.run, 1500); },
+  async run() {
+    if (sync.busy) { sync.again = true; return; }
+    if (!navigator.onLine) return;
+    sync.busy = true;
+    try {
+      let stamps = store.get("stamps", {});
+      L.seed(stamps, sync.lists());
+      store.put("stamps", stamps);
+      const have = store.get("rev", 0), sent = L.outgoing(stamps, sync.lists());
+      const r = await api("library", {}, { who: store.get("who", ""), have, changes: sent });
+      if (r.off) return;
+      // from here to the end nothing waits, so what's read now is what's written
+      stamps = store.get("stamps", {});
+      if (r.other) {
+        // someone else signed in on this device: their library from the Pi, not a mix of the two
+        for (const k of L.KINDS) store.put(k, []);
+        store.put("stamps", {}); store.put("rev", 0); store.put("who", r.who);
+        sync.again = true;
+        return sync.shown();
+      }
+      store.put("who", r.who);
+      if (r.rev < have) {
+        // the Pi's copy is older than the one this device saw (its state lost or restored): everything again
+        L.allUnsent(stamps);
+        store.put("stamps", stamps); store.put("rev", 0);
+        sync.again = true;
+        return;
+      }
+      L.sentOk(stamps, sent);
+      const lists = sync.lists(), changed = L.receive(lists, stamps, r.entries);
+      for (const k of changed) store.put(k, lists[k]);
+      store.put("stamps", stamps); store.put("rev", r.rev);
+      if (changed.length) sync.shown();
+    } catch { /* out of reach: next time */ }
+    finally {
+      sync.busy = false;
+      if (sync.again) { sync.again = false; sync.soon(); }
+    }
+  },
+  /** the library changed from elsewhere: the open page shows it */
+  shown() {
+    if (/^#\/(library|liked|disliked|mine\/)/.test(location.hash)) route();
+    else if (cur()) paintNow();
+  },
+};
+addEventListener("online", () => sync.run());
+setInterval(() => sync.run(), 5 * 60e3);
 
 // ---------------------------------------------------------------- offline
 // A downloaded list: its songs' audio in Cache Storage ("tt-songs", one entry per song as /stream/<id>, in the
@@ -411,6 +478,7 @@ function toggle() {
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && P.wanted && audio.paused && !audio.ended && cur()) audio.play().catch(() => {});
   checkVersion();
+  if (document.visibilityState === "visible") sync.run();
 });
 
 // A new deploy reaches open pages (Home Screen apps and the kitchen radio keep theirs open for days): the page
@@ -437,6 +505,7 @@ function reloadIfIdle() {
 }
 checkVersion();
 setInterval(checkVersion, 5 * 60e3);
+sync.run();
 audio.addEventListener("pause", reloadIfIdle);
 function jump(i) { P.i = i; load(true); }
 function playNextUp(s) { P.queue.splice(P.i + 1, 0, slim(s)); saveQueue(); paintQueue(); prepareNext(); toast("Plays next"); }
@@ -1027,7 +1096,7 @@ const pages = {
       <p class="note" id="me"></p>`;
     api("me").then((m) => {
       const e = $("#me");
-      if (e && m.email) e.innerHTML = `Signed in as ${esc(m.email)}. <a href="/oauth2/sign_out?rd=%2F">Sign out</a>`;
+      if (e && m.email) e.innerHTML = `Signed in as ${esc(m.email)}: your library is the same on every device you sign in on. <a href="/oauth2/sign_out?rd=%2F">Sign out</a>`;
     }).catch(() => {});
     const n = Object.keys(off.lists()).length;
     if (n && navigator.storage?.estimate) off.ready.then(() => navigator.storage.estimate()).then(({ usage, quota }) => {

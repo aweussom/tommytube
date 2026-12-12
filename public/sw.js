@@ -7,7 +7,7 @@
 const SHELL = "tt-shell-v1";
 const SONGS = "tt-songs";
 const ART = "tt-art"; // the pictures of downloaded lists (Apple's and Google's servers), kept by app.js off.pictures
-const FILES = ["/", "/app.js", "/app.css", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/genres.js"];
+const FILES = ["/", "/app.js", "/app.css", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/genres.js", "/library.js"];
 
 let songs = new Set(); // "/stream/<id>" downloaded; the page says "songs" when it changed
 const loadSongs = () => caches.open(SONGS).then((c) => c.keys())
