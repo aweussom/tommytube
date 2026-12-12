@@ -32,7 +32,7 @@ Read `TODONT.md` before proposing anything structural.
 - `seed.js` + `seed/found.json.gz`: **the seed**, songs this Pi verified on YouTube Music (only hits, keyed like
   the database's `found`), shipped in the repo so a new installation doesn't search them again from its own address.
   Read at start (`explore.loadSeed`, never overrides the server's own lookups). **Refresh it now and then** (not every
-  commit: 7.8 MB at 65k songs, ~13 MB expected at ~115k, and each refresh stays in git history). From the
+  commit: 12.9 MB at 111k songs on 2026-12-12, and each refresh stays in git history). From the
   development machine, in a one-off container on 9c98 (the running server keeps going; SQLite WAL lets both read),
   writing to /tmp so the Pi's git tree stays clean for `git pull`:
   ```sh
