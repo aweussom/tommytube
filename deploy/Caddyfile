@@ -26,7 +26,8 @@
 		}
 	}
 
-	@open path /app.js /app.css /genres.js /library.js /sw.js /manifest.webmanifest /icon.svg /icon-192.png /icon-512.png /favicon.ico
+	# /catalog/*: the catalogue the app fetches (catalog.js); it can't sign in
+	@open path /catalog/* /app.js /app.css /genres.js /library.js /sw.js /manifest.webmanifest /icon.svg /icon-192.png /icon-512.png /favicon.ico
 	handle @open {
 		reverse_proxy tommytube:8796
 	}

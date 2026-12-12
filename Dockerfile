@@ -8,7 +8,7 @@ COPY *.js ./
 COPY public ./public
 COPY seed ./seed
 # the dependencies (deno.json imports, pinned in deno.lock) fetched at build time, not at every start
-RUN deno cache --frozen main.js notify.js seed.js
+RUN deno cache --frozen main.js notify.js seed.js catalog.js
 # the build's name for open pages to compare (main.js VERSION): `git describe` from compose, "dev" without
 ARG VERSION=dev
 RUN echo "$VERSION" > version.txt && mkdir -p state && chown -R deno:deno state
