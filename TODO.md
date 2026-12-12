@@ -188,3 +188,14 @@
   asks of a small app (Premium and very few users, as remembered; check before counting on it).
 - YouTube Music's lists are on YouTube already: a pasted link can be opened and saved without any looking-up.
 - Not tried before; nothing in TODONT.
+- **The owner, later the same evening: the Android app first** (a WebView on Spotify's page; the web page
+  inherits it later). The other way, for the page: **a script laid over Spotify's page** (as TabTabTab does, a
+  bookmarklet) that lets the user milk the playlists out themselves and hand them to TommyTube. One script can
+  serve both: the app injects it in its WebView, a browser runs it as a bookmarklet.
+- Tried in desktop Chrome, signed out, on a public playlist (2026-12-12): the script read all 50 songs in 2.9 s.
+  The list is a `role=grid` whose `aria-rowcount` is the songs plus one; only the rows in view exist, so it scrolls
+  the last row into view and collects by `aria-rowindex` until nothing new comes. In a row, by structure and not
+  by labels: `a[href^="/track/"]` is the title (and Spotify's id), `a[href^="/artist/"]` the artists,
+  `a[href^="/album/"]` the album, the trailing `m:ss` the length. Not tried: a long list, a signed-in page
+  (Liked Songs, the list of one's playlists), and a phone's WebView, which may get Spotify's mobile page (another
+  layout, pushes its own app) unless it asks as a desktop browser.
