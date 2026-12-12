@@ -456,6 +456,52 @@ export function mix(pools, seed) {
   return out;
 }
 
+/**
+ * The radio that follows a playlist, made from what the list holds (the owner, 2026-12-12; the app's Mix.kt is the
+ * same): more by its artists, most by those it has several songs by, and between them songs by other artists from
+ * the kept playlists that hold most of the same ones. weights: [[YouTube artist id, songs in the list]]. All from
+ * what the Pi has kept, no search; few or none when the kept playlists don't know the artists.
+ */
+export function listMix(weights, n = 40, ownN = 24) {
+  loadKept();
+  const w = new Map(weights);
+  if (!w.size) return [];
+  const rnd = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
+  const by = new Map(), lists = []; // artist id -> their songs; the playlists holding the artists, with a score
+  for (const v of kept.values()) {
+    let score = 0;
+    const seen = new Set();
+    for (const s of v.songs || []) {
+      if (!w.has(s.artistId)) continue;
+      if (!by.has(s.artistId)) by.set(s.artistId, new Map());
+      by.get(s.artistId).set(s.id, s);
+      score += w.get(s.artistId);
+      seen.add(s.artistId);
+    }
+    // a playlist must hold at least two of the artists, when there are that many to go by
+    if (seen.size >= Math.min(2, w.size)) lists.push([score, v]);
+  }
+  const out = [], ids = new Set(), per = new Map();
+  const take = (songs, most) => {
+    for (const s of songs) {
+      if (out.length >= n || ids.has(s.id) || (per.get(s.artistId) || 0) >= most) continue;
+      ids.add(s.id);
+      per.set(s.artistId, (per.get(s.artistId) || 0) + 1);
+      out.push(s);
+    }
+  };
+  // the artists heard most first (at random among equals); each gets its share of the places, one at least
+  const top = rnd([...w]).sort((a, b) => b[1] - a[1]).slice(0, ownN), total = top.reduce((t, a) => t + a[1], 0);
+  for (const [artist, c] of top) {
+    if (out.length >= ownN) break;
+    const share = Math.min(Math.ceil((c * ownN) / total), ownN - out.length);
+    take(rnd([...(by.get(artist)?.values() || [])]), share);
+  }
+  const near = lists.sort((a, b) => b[0] - a[0]).slice(0, 8).flatMap(([, v]) => v.songs.filter((s) => s.artistId && !w.has(s.artistId)));
+  take(rnd(near), 2);
+  return rnd(out);
+}
+
 // ---------------------------------------------------------------- the Pi's own search
 // An index (search.js) over what the Pi has seen: verified songs, checked Apple playlists, the playlist and album
 // cards on the pages, the genres. A song also carries the names of the playlists it's on, so "jul" or "chill"

@@ -28,12 +28,12 @@ async function api(what, params = {}, body) {
   return j;
 }
 let toastTimer;
-function toast(msg) {
+function toast(msg, ms = 2600) {
   const t = $("#toast");
   t.textContent = msg;
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.hidden = true), 2600);
+  toastTimer = setTimeout(() => (t.hidden = true), ms);
 }
 
 const P_ = {
@@ -338,21 +338,26 @@ audio.preload = "auto";
 const P = {
   queue: store.get("queue", []), i: store.get("qi", -1), from: store.get("from", ""),
   repeat: store.get("repeat", "off"), errors: 0, radioFor: "", resumeAt: store.get("pos", 0), loaded: false,
+  touched: Date.now(), // when the listener last did something with the player
+  spare: null, // the radio kept back: { queue, songs, list } (extendWithRadio)
 };
 const cur = () => P.queue[P.i];
 
 function saveQueue() {
-  store.set("queue", P.queue.slice(Math.max(0, P.i - 50), P.i + 150).map(slim));
+  store.set("queue", P.queue.slice(Math.max(0, P.i - 50), P.i + 150).map(listed));
   store.set("qi", Math.min(P.i, 50));
   store.set("from", P.from);
 }
 
-/** play `songs` from `i`; the queue goes on with the last song's radio when it runs out */
+// a song of a list played round keeps a mark (l) in the queue: nothing is added behind the last of them
+const listed = (s) => (s.l ? { ...slim(s), l: 1 } : slim(s));
 // A list started at its song i plays one round: on to the bottom, then from the top down to the song before i, and
 // stops (the owner, 2026-12-12). So the queue is the list turned to start there; Repeat still goes round for ever.
-function playList(songs, i = 0, from = "") {
-  P.queue = [...songs.slice(i), ...songs.slice(0, i)].map(slim);
+// round false (a station): its songs are radio already, and more follows the last.
+function playList(songs, i = 0, from = "", round = true) {
+  P.queue = [...songs.slice(i), ...songs.slice(0, i)].map((s) => (round ? { ...slim(s), l: 1 } : slim(s)));
   P.i = 0;
+  P.touched = Date.now();
   P.from = from;
   P.radioFor = "";
   load(true);
@@ -365,6 +370,7 @@ function playRadio(song, from) {
   P.i = 0;
   P.from = from || `${song.title} radio`;
   P.radioFor = "";
+  P.touched = Date.now();
   toast(`Starting ${song.title} radio…`);
   if (same) { saveQueue(); paintNow(); }
   else load(true);
@@ -396,7 +402,7 @@ async function playStation(list, from) {
   try {
     const songs = await api("radio", { list });
     if (!songs.length) return toast("Nothing to play");
-    playList(songs, 0, from);
+    playList(songs, 0, from, false);
   } catch (e) { toast(`Couldn't start: ${e.message}`); }
 }
 
@@ -406,22 +412,38 @@ async function playArtistRadio(name, ytRadio) {
   toast(`Starting ${name} radio…`);
   try {
     const songs = (await api("radio", { artist: name })).filter((s) => !lib.disliked(s.id));
-    if (songs.length) return playList(songs, 0, `${name} radio`);
+    if (songs.length) return playList(songs, 0, `${name} radio`, false);
   } catch { /* YouTube's, below */ }
   if (ytRadio) playStation(ytRadio, `${name} radio`);
   else toast("No radio for this artist");
 }
 
+// What follows the queue's last song is fetched while it (or the one before) plays. Usually it is added behind, so
+// the music doesn't stop. Two times it is kept back instead (P.spare), and the music stops at the end with the
+// radio's first song standing ready, for Play to start (the owner, 2026-12-12: no playing on for ever unasked):
+// after a list played round, and when nobody has touched the player for UNTOUCHED.
+const UNTOUCHED = 3 * 3600e3;
+/** a list's own radio: from its artists, by how many songs each has in it (the Pi's listMix) */
+async function listRadio(queue) {
+  const n = new Map(), names = new Map();
+  for (const s of queue) if (s.l && s.artistId) { n.set(s.artistId, (n.get(s.artistId) || 0) + 1); names.set(s.artistId, s.artist); }
+  const top = [...n].sort((a, b) => b[1] - a[1]).slice(0, 30);
+  if (!top.length) return [];
+  return api("radio", { mix: top.map(([id, c]) => `${id}~${c}`).join("|"), artist: names.get(top[0][0]) || "" });
+}
 async function extendWithRadio(seed) {
-  if (!seed || P.radioFor === seed.id) return;
-  P.radioFor = seed.id;
   const queue = P.queue;
+  if (!seed || P.radioFor === seed.id || P.spare?.queue === queue) return;
+  P.radioFor = seed.id;
+  const list = !!queue[queue.length - 1].l, hold = list || Date.now() - P.touched > UNTOUCHED;
   try {
-    const songs = await api("radio", { v: seed.id, artist: seed.artist || "", title: seed.title || "" });
+    let songs = list ? await listRadio(queue).catch(() => []) : [];
+    if (songs.length < 10) songs = songs.concat(await api("radio", { v: seed.id, artist: seed.artist || "", title: seed.title || "" }));
     if (P.queue !== queue) return; // another list was started meanwhile: these songs aren't for it
     const have = new Set(P.queue.map((s) => s.id));
-    const add = songs.filter((s) => !have.has(s.id) && !lib.disliked(s.id));
-    P.queue.push(...add.map(slim));
+    const add = songs.filter((s) => !have.has(s.id) && have.add(s.id) && !lib.disliked(s.id)).map(slim);
+    if (hold) { P.spare = { queue, songs: add, list }; return; }
+    P.queue.push(...add);
     saveQueue();
     paintQueue();
     prepareNext();
@@ -451,15 +473,31 @@ function load(autoplay) {
 }
 
 function next(auto = false) {
+  if (!auto) P.touched = Date.now();
   let j = P.i + 1;
   // disliked songs are skipped; offline, so are the ones not downloaded
   const skip = (s) => lib.disliked(s.id) || (!navigator.onLine && off.ok && !off.ids.has(s.id));
   while (j < P.queue.length && skip(P.queue[j])) j++;
   if (j < P.queue.length) { P.i = j; return load(true); }
   if (P.repeat === "all" && P.queue.length) { P.i = 0; return load(true); }
+  // the radio kept back: asked for, it plays; when the queue ended by itself its first song stands ready and waits,
+  // so the display and the lock screen show what Play starts
+  const sp = P.spare;
+  if (sp?.queue === P.queue && sp.songs.length) {
+    P.spare = null;
+    P.i = P.queue.length;
+    P.queue.push(...sp.songs);
+    paintQueue();
+    if (!auto) return load(true);
+    P.wanted = false;
+    P.resumeAt = 0;
+    load(false);
+    return toast(sp.list ? "The list has played through. Play starts its radio." : "Still listening? Play goes on.", 20000);
+  }
   if (!auto) toast("End of the queue");
 }
 function prev() {
+  P.touched = Date.now();
   // more than 3 s in: back to the start of this song; within 3 s, a second press goes to the previous one
   if (audio.currentTime > 3 || P.i <= 0) { audio.currentTime = 0; position(); return; }
   P.i--;
@@ -480,6 +518,7 @@ function stop() {
 }
 function toggle() {
   if (!cur()) return;
+  P.touched = Date.now();
   if (!P.loaded) load(false);
   audio.paused ? start() : stop();
 }
@@ -515,7 +554,7 @@ checkVersion();
 setInterval(checkVersion, 5 * 60e3);
 sync.run();
 audio.addEventListener("pause", reloadIfIdle);
-function jump(i) { P.i = i; load(true); }
+function jump(i) { P.touched = Date.now(); P.i = i; load(true); }
 function playNextUp(s) { P.queue.splice(P.i + 1, 0, slim(s)); saveQueue(); paintQueue(); prepareNext(); toast("Plays next"); }
 function addToQueue(s) { P.queue.push(slim(s)); saveQueue(); paintQueue(); toast("Added to the queue"); }
 function shuffleRest() {
@@ -802,6 +841,13 @@ document.addEventListener("click", (e) => {
   sh.scrollBy({ left: (b.classList.contains("l") ? -1 : 1) * sh.clientWidth * 0.85, behavior: "smooth" });
 });
 // a row's heading; with many cards, "Show all" turns the row into a list of them all, and back
+// ✕ behind a recent search takes it off the list
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-unsearch]");
+  if (!b) return;
+  store.set("searches", store.get("searches", []).filter((x) => x !== b.dataset.unsearch));
+  b.closest(".chip").remove();
+});
 const sec = (title, n) => `<h2 class="sec">${esc(title)}${n > 6 ? `<button class="all" data-all>Show all</button>` : ""}</h2>`;
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-all]");
@@ -872,7 +918,7 @@ const pages = {
     lists = [];
     const searches = store.get("searches", []);
     view.innerHTML = `
-      ${searches.length ? `<h2 class="sec">Recent searches</h2><div class="chips">${searches.map((q) => `<a class="chip" href="#/search/${encodeURIComponent(q)}">${esc(q)}</a>`).join("")}</div>` : ""}
+      ${searches.length ? `<h2 class="sec">Recent searches</h2><div class="chips searches">${searches.map((q) => `<span class="chip"><a href="#/search/${encodeURIComponent(q)}">${esc(q)}</a><button data-unsearch="${esc(q)}" aria-label="Remove ${esc(q)}">✕</button></span>`).join("")}</div>` : ""}
       <h2 class="sec">Browse all</h2>
       <div class="tiles">${FAMILIES.map((f, i) => `<button class="tile f${i}${f.id === "sing" ? " wide" : ""}" data-kind="genre" data-id="${f.genres[0][0]}">${esc(f.name)}<small>${f.id === "sing" ? "Sing-along playlists" : genreCount(f)}</small></button>`).join("")}</div>
       <div class="gsets">${FAMILIES.flatMap((f, i) => f.genres.length > 1 ? f.genres.map(([id, label]) => `<button class="chip fam f${i}" data-kind="genre" data-id="${id}">${esc(label)}</button>`) : []).join("")}</div>`;

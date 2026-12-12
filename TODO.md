@@ -136,6 +136,14 @@
   from the playlists that hold most of the same ones, two each at most. Under 10 found (artists the catalogue
   doesn't know): YouTube Music's radio from a song by the artist the list has most of. Not yet listened to. By
   voice: not built.
+- **The page: a list stops after its round, and Play starts its radio** (2026-12-12, as in the app). Until then
+  the page did not stop: the last song's radio was added behind the list (found by reading the code; the round
+  itself was never played to its end). Now what follows is kept back (`P.spare`, `extendWithRadio` in `app.js`)
+  after a list, and when nobody has touched the player for 3 h; the music stops with the radio's first song
+  standing ready. A list's radio is made from its artists (`explore.listMix`, `/api/radio?mix=`; from the kept
+  playlists, no search), the station of the artist it has most of when that gives under 10. ✕ behind a recent
+  search removes it. None of it seen in a browser or on a phone yet: a list to its end, Play on the iPhone's lock
+  screen after that (iOS may refuse a page that has been silent a while), three hours of radio.
 
 ## The old compilations (`compilations.js`)
 
