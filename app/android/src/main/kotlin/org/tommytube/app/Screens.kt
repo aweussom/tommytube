@@ -84,7 +84,7 @@ class SearchState {
 class Menu(val song: Song, val from: String?)
 
 /** what every screen needs */
-class Ui(val player: PlayerUi, val lib: Library, val yt: Yt, val nav: NavController, val scope: CoroutineScope) {
+class Ui(val player: PlayerUi, val lib: Library, val catalog: Catalog, val yt: Yt, val nav: NavController, val scope: CoroutineScope) {
     var menu by mutableStateOf<Menu?>(null)
     fun radio(s: Song) { scope.launch { runCatching { yt.radio(s.id) }.onSuccess { player.radio(s, it) } } }
 }
@@ -94,7 +94,7 @@ val LocalUi = staticCompositionLocalOf<Ui> { error("no Ui") }
 fun Root(player: PlayerUi, app: App) {
     val nav = rememberNavController()
     val scope = rememberCoroutineScope()
-    val ui = remember { Ui(player, app.library, app.yt, nav, scope) }
+    val ui = remember { Ui(player, app.library, app.catalog, app.yt, nav, scope) }
     val search = remember { SearchState() }
     val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: "home"
     CompositionLocalProvider(LocalUi provides ui) {

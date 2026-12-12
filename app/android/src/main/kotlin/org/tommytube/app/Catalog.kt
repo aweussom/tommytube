@@ -180,6 +180,43 @@ class Catalog(context: Context) {
         }
     }
 
+    // playlist id -> the genres whose page shows it, as (name, rank); read once per catalogue.
+    // rank: 0 a kind of music, 1 a mood or "Hits" or film music (where a song is used), 2 a decade or season
+    private var genresAt = -1L
+    private var genresOf = emptyMap<String, List<Pair<String, Int>>>()
+    private fun listGenres(): Map<String, List<Pair<String, Int>>> {
+        if (genresAt == at) return genresOf
+        val map = HashMap<String, MutableList<Pair<String, Int>>>()
+        helper.readableDatabase.rawQuery("SELECT json FROM page WHERE key LIKE 'genre:%'", null).use { c ->
+            while (c.moveToNext()) {
+                val p = json.parseToJsonElement(c.getString(0))
+                val family = p["family"].str()
+                val rank = if (family == "time") 2 else if (family == "moods" || family == "sing" || p["id"].str() in setOf("hits", "soundtracks")) 1 else 0
+                val g = (p["name"].str() ?: continue) to rank
+                for (shelf in p["shelves"].arr()) for (card in shelf["items"].arr()) card["id"].str()?.let { map.getOrPut(it) { mutableListOf() }.add(g) }
+            }
+        }
+        genresOf = map; genresAt = at
+        return map
+    }
+
+    /**
+     * The genre a song is most at home in ("Classic Rock" for Bohemian Rhapsody), or "": the genre whose playlists
+     * hold the song most often, else the one holding its artist most often. A kind of music before a mood
+     * ("Commute"), a mood before a decade.
+     */
+    fun genreOf(s: Song): String {
+        val genres = listGenres()
+        fun vote(where: String, arg: String): String {
+            val votes = HashMap<Pair<String, Int>, Int>()
+            helper.readableDatabase.rawQuery("SELECT DISTINCT m.list FROM member m JOIN song s ON s.n = m.n WHERE $where", arrayOf(arg)).use { c ->
+                while (c.moveToNext()) for (g in genres[c.getString(0)] ?: emptyList()) votes[g] = (votes[g] ?: 0) + 1
+            }
+            return votes.entries.sortedWith(compareBy({ it.key.second }, { -it.value })).firstOrNull()?.key?.first ?: ""
+        }
+        return vote("s.id = ?", s.id).ifEmpty { if (s.artistId.isEmpty()) "" else vote("s.artistId = ?", s.artistId) }
+    }
+
     /** a playlist with its songs, and its four covers */
     fun list(id: String): Pair<Collection, List<String>>? {
         val db = helper.readableDatabase

@@ -43,7 +43,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.tommytube.core.Song
 
 /** a cover asked for in the size of the full player (the lists use small ones) */
@@ -170,12 +172,15 @@ fun SongMenu(ui: Ui, m: Menu) {
             if (s.albumId.isNotEmpty()) Item("Go to album") { close(); ui.nav.navigate("album/${s.albumId}") }
         }
     }
-    if (naming) NameDialog({ naming = false }) { ui.lib.add(ui.lib.create(it).id, s); close() }
+    // the name suggested: the song's genre, when the catalogue knows one
+    if (naming) NameDialog({ naming = false }, { withContext(Dispatchers.IO) { runCatching { ui.catalog.genreOf(s) }.getOrDefault("") } }) { ui.lib.add(ui.lib.create(it).id, s); close() }
 }
 
 @Composable
-fun NameDialog(dismiss: () -> Unit, done: (String) -> Unit) {
+fun NameDialog(dismiss: () -> Unit, suggest: (suspend () -> String)? = null, done: (String) -> Unit) {
     var name by remember { mutableStateOf("") }
+    // the suggestion arrives a moment later; it never replaces what has been typed
+    if (suggest != null) LaunchedEffect(Unit) { val s = suggest(); if (name.isEmpty()) name = s }
     AlertDialog(
         onDismissRequest = dismiss, title = { Text("New playlist") },
         text = { OutlinedTextField(name, { name = it }, singleLine = true, placeholder = { Text("Name") }) },
