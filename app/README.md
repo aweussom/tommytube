@@ -55,7 +55,7 @@ Needs the Android SDK and a JDK; Android Studio's own (`jbr`) is the one used.
 ```sh
 export JAVA_HOME="C:/Program Files/Android/Android Studio/jbr"
 ./gradlew :core:test                  # the parsers, the player chain, the search; on the PC
-./gradlew :android:assembleRelease    # android/build/outputs/apk/release/android-release.apk
+./gradlew :android:assembleRelease    # build/tommytube.apk
 adb install -r android/build/outputs/apk/release/android-release.apk
 ```
 

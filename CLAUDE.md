@@ -72,7 +72,7 @@ Read `TODONT.md` before proposing anything structural.
   `Music.kt`; no Android, tested on the PC against the same `test/fixtures`: `./gradlew :core:test`); a fix in
   `yt.js` or `music.js` goes there too. `android/` is the app (Compose, Media3): `PlaybackService` owns the queue
   and fetches each song whole to a file (`Songs.kt`). Build: `JAVA_HOME` = Android Studio's `jbr`,
-  `./gradlew :android:assembleRelease`. React Native was tried first (TODONT).
+  `./gradlew :android:assembleRelease` (the APK is also written as `app/build/tommytube.apk`). React Native was tried first (TODONT).
   **The catalogue** (home, genres, the checked playlists with their songs) comes from this server: `catalog.js`
   writes `catalog.ndjson.gz` from the database (run like the seed, in a one-off container; 16.6 MB on 2026-12-12,
   not in git), and the app reads it into a SQLite database of its own (`Catalog.kt`; 113k lines in 2 s on a

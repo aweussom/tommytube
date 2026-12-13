@@ -80,3 +80,11 @@ val fetchCatalog by tasks.registering {
     }
 }
 tasks.named("preBuild") { dependsOn(fetchCatalog) }
+
+// The release APK under a name to hand out: app/build/tommytube.apk (the build's own stays where it is).
+val nameApk by tasks.registering(Copy::class) {
+    from(layout.buildDirectory.file("outputs/apk/release/android-release.apk"))
+    into(rootProject.layout.buildDirectory)
+    rename { "tommytube.apk" }
+}
+afterEvaluate { tasks.named("assembleRelease") { finalizedBy(nameApk) } }
