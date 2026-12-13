@@ -19,6 +19,7 @@
 import * as db from "./db.js";
 import { FAMILIES } from "./public/genres.js";
 import { pack } from "./seed.js";
+import { plain } from "./apple.js";
 
 const out = Deno.args[0] || "./state/catalog";
 db.open("./state");
@@ -37,7 +38,7 @@ for (const [id, l] of lists) {
     ns.push(at.get(s.id));
   }
   if (!ns.length) { lists.delete(id); continue; }
-  lines.push({ id, title: l.title || "", sub: l.sub || "", info: l.info || "", arts: covers.get(id)?.arts || [], songs: ns,
+  lines.push({ id, title: l.title || "", sub: plain(l.sub), info: l.info || "", arts: covers.get(id)?.arts || [], songs: ns,
     missing: (l.missing || []).map((m) => [m.artist || "", m.title || ""]) }); // left out, by name: the app offers a search
 }
 
@@ -48,7 +49,7 @@ function clean(page) {
     items: (s.items || []).flatMap((c) => {
       if (!/^(pl|cd)\./.test(c.id)) return /mzstatic/.test(c.art || "") ? [] : [c];
       if (!lists.has(c.id)) return [];
-      return [{ id: c.id, kind: "playlist", title: c.title, sub: c.sub || "", arts: covers.get(c.id)?.arts || [] }];
+      return [{ id: c.id, kind: "playlist", title: c.title, sub: plain(c.sub), arts: covers.get(c.id)?.arts || [] }];
     }),
   })).filter((s) => s.items.length);
   return { ...page, shelves };

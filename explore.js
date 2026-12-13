@@ -512,7 +512,7 @@ let kept = null; // pl.… -> the kept playlist (as served)
 function loadKept() {
   if (kept) return;
   kept = new Map();
-  for (const [id, v] of db.all("lists")) kept.set(id, v);
+  for (const [id, v] of db.all("lists")) kept.set(id, v.sub ? { ...v, sub: A.plain(v.sub) } : v); // kept before 2026-12-13: with the curator's name
 }
 
 let ix = null;
