@@ -4,6 +4,8 @@ package org.tommytube.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -122,7 +124,12 @@ fun PlayerPage(ui: Ui) {
         item {
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth()) { Back(ui.nav) }
-                AsyncImage(big(player.art).ifEmpty { null }, null, Modifier.size(300.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
+                // the small cover under the big one: the lists have fetched it already, so it is there at once, and
+                // with no network it is the only one the phone has
+                Box(Modifier.size(300.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                    AsyncImage(player.art.ifEmpty { null }, null, Modifier.fillMaxSize())
+                    AsyncImage(big(player.art).ifEmpty { null }, null, Modifier.fillMaxSize())
+                }
                 Text(player.title, Modifier.padding(top = 18.dp), fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(player.error.ifEmpty { player.artist }, color = if (player.error.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
                 Slider(
