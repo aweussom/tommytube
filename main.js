@@ -7,6 +7,7 @@ import * as m from "./music.js";
 import * as ex from "./explore.js";
 import * as match from "./match.js";
 import * as search from "./search.js";
+import { plain } from "./apple.js";
 import * as notify from "./notify.js";
 import * as db from "./db.js";
 import { Hono } from "hono";
@@ -69,7 +70,11 @@ const inflight = new Map();
 // fresh answer is fetched behind it for the next time. Home and genres are also kept on disk across restarts.
 const AT_ONCE = /^(home|genre:|album:|artist:)/;
 const ON_DISK = /^(home|genre:)/;
-for (const [k, v] of db.all("pages")) cache.set(k, v); // kept in state/tommytube.db (db.js)
+for (const [k, v] of db.all("pages")) {
+  // kept before 2026-12-13: its cards with the curator's name ("Apple Music Hits")
+  for (const s of v?.data?.shelves || []) for (const c of s.items || []) if (c.sub) c.sub = plain(c.sub);
+  cache.set(k, v); // kept in state/tommytube.db (db.js)
+}
 const keepPage = (key) => db.put("pages", key, cache.get(key));
 // docker stop / systemctl stop: what's waiting goes to disk first (as PID 1 in a container, Deno would otherwise
 // ignore SIGTERM and be killed after 10 s)
