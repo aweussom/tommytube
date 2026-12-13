@@ -25,7 +25,7 @@ The name is a working title.
 - After three hours with no one touching it, the music stops at the end of a song; Play goes on.
 - **Library**: liked and disliked songs and your own playlists. The build (commit and time) is at its foot. A song's menu suggests a playlist named after its genre.
 - **Downloads**: a Download button on Liked songs, your own playlists, the catalogue's playlists and albums.
-  The songs are kept on the phone and play with no network; a `↓` marks each one, and a green "Offline" pill
+  The songs and their covers are kept on the phone and play with no network; a `↓` marks each one, and a green "Offline" pill
   each downloaded list, wherever it shows (the Library lists the downloaded albums and catalogue playlists too). A downloaded playlist of
   your own follows its changes; a like fetches nothing (Liked songs offers "Download 2 more"). Fetched on Wi-Fi only unless you say otherwise (at the foot of the Library), and only while the app is running. A tap on "✓ Downloaded" removes it.
 - **Recently played** and **You might like** on Home, from what was played on this phone.

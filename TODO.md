@@ -120,7 +120,8 @@
   Not tried: waiting for Wi-Fi on mobile data, a like followed,
   removing one, the app in the background while it fetches (the worker lives in the app's process, no service of
   its own: a long download with the app put away may stop until it is opened again; WorkManager if it does).
-  Covers offline are whatever Coil's disk cache still has. A queue played offline skips what isn't on the phone,
+  Covers are kept with the songs (`Covers.kt`, 2026-12-13, not yet seen offline); the lock screen's cover is
+  still fetched (the player's own loader, from the address). A queue played offline skips what isn't on the phone,
   three in a row at most; "only what is downloaded" when offline isn't built.
 - **Automatic downloads** (the owner, 2026-12-13, for later; YouTube Music has it as "smart downloads"): people
   forget to download before the flight, so the app keeps some music on the phone by itself: the listener sets how

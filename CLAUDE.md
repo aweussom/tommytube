@@ -84,7 +84,8 @@ Read `TODONT.md` before proposing anything structural.
   are made from it and the catalogue.
   **Downloads** (`Downloads.kt`): the lists the listener keeps on the phone (`downloads.json`: liked songs, own
   playlists, catalogue playlists, albums) and one worker that fetches what is missing, on Wi-Fi unless told
-  otherwise; the files are `Songs`' kept ones (`files/kept`, outside the cache, moved there, never trimmed). A
+  otherwise; the files are `Songs`' kept ones (`files/kept`, outside the cache, moved there, never trimmed), and their
+  covers are kept beside them (`Covers.kt`, `files/kept-art`; every picture on a screen asks there first, `pic`). A
   refusal from YouTube (503) pauses it an hour, as the server's background work stops at a wall.
   **Search** is the phone's own, as it is typed: `core/Search.kt` has the rules of `search.js` (folding, aliases,
   exact/prefix/corrected; the same tests) and an index of its own in place of MiniSearch; `LocalSearch.kt` builds

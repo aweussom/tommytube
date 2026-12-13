@@ -56,7 +56,7 @@ class App : Application() {
         }
         library = Library(File(filesDir, "library.json"))
         songs = Songs(File(cacheDir, "songs"), File(filesDir, "kept"), yt, client) { Log.i("tt", it) }
-        downloads = Downloads(this, File(filesDir, "downloads.json"), songs, library, catalog) { Log.i("tt", it) }
+        downloads = Downloads(this, File(filesDir, "downloads.json"), songs, Covers(File(filesDir, "kept-art"), client), library, catalog) { Log.i("tt", it) }
         library.onChange = downloads::run
         downloads.run()
     }

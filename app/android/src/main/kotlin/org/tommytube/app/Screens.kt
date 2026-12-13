@@ -286,7 +286,7 @@ fun CardCover(c: Card, size: Int) {
     else if (c.kind == "artist" && c.art.isEmpty()) Box(Modifier.size(size.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
         Text(c.title.take(1).uppercase(), fontSize = (size / 2.75f).sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    else AsyncImage(c.art.ifEmpty { null }, null, Modifier.size(size.dp)
+    else AsyncImage(pic(c.art), null, Modifier.size(size.dp)
         .clip(if (c.kind == "artist") CircleShape else RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
         contentScale = ContentScale.Crop)
 }
@@ -321,7 +321,7 @@ fun CollectionPage(id: String, player: PlayerUi, nav: NavController) {
 @Composable
 fun Mosaic(arts: List<String>, dp: Int) {
     Column(Modifier.size(dp.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-        for (r in 0..1) Row { for (c in 0..1) AsyncImage(arts[r * 2 + c], null, Modifier.size((dp / 2).dp), contentScale = ContentScale.Crop) }
+        for (r in 0..1) Row { for (c in 0..1) AsyncImage(pic(arts[r * 2 + c]), null, Modifier.size((dp / 2).dp), contentScale = ContentScale.Crop) }
     }
 }
 
@@ -332,7 +332,7 @@ fun CollectionView(a: Collection, arts: List<String>, player: PlayerUi, nav: Nav
         item {
             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (arts.size >= 4) Mosaic(arts, 220)
-                else AsyncImage(a.art.ifEmpty { null }, null, Modifier.size(220.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
+                else AsyncImage(pic(a.art), null, Modifier.size(220.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
                 Text(a.title, Modifier.padding(top = 14.dp), fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 if (a.artist.isNotEmpty()) Text(a.artist, Modifier.clickable(enabled = a.artistId.isNotEmpty()) { nav.navigate("artist/${a.artistId}") }.padding(4.dp),
                     color = if (a.artistId.isNotEmpty()) Green else MaterialTheme.colorScheme.onSurfaceVariant)

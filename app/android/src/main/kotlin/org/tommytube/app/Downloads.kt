@@ -25,7 +25,7 @@ import org.tommytube.core.Song
 import org.tommytube.core.YtError
 import java.io.File
 
-class Downloads(context: Context, private val file: File, private val songs: Songs, private val lib: Library, private val catalog: Catalog, private val log: (String) -> Unit) {
+class Downloads(context: Context, private val file: File, private val songs: Songs, val covers: Covers, private val lib: Library, private val catalog: Catalog, private val log: (String) -> Unit) {
     private val json = Json { ignoreUnknownKeys = true }
     private val prefs = context.getSharedPreferences("downloads", Context.MODE_PRIVATE)
     private val net = context.getSystemService(ConnectivityManager::class.java)
@@ -123,8 +123,9 @@ class Downloads(context: Context, private val file: File, private val songs: Son
                 }
                 if (now != lists) { lists = now; save() }
                 val want = LinkedHashSet<String>()
-                for (k in lists) for (s in songsOf(k)) want.add(s.id)
-                have = withContext(Dispatchers.IO) { songs.keepOnly(want); songs.kept() }
+                val arts = LinkedHashSet<String>() // their covers are kept with them
+                for (k in lists) for (s in songsOf(k)) { want.add(s.id); arts.add(s.art) }
+                have = withContext(Dispatchers.IO) { songs.keepOnly(want); covers.keepOnly(arts); songs.kept() }
                 var misses = 0
                 val missing = want.filter { it !in have && System.currentTimeMillis() - (failed[it] ?: 0) > 3600_000L }
                 status = ""
@@ -148,6 +149,12 @@ class Downloads(context: Context, private val file: File, private val songs: Son
                         // three in a row: no network. Left until it changes, or the next start
                         if (++misses >= 3) break
                     }
+                }
+                // the covers still missing (the ones of songs downloaded before covers were kept, too); the first
+                // that won't come ends it for this time
+                if (!again && (mobile || !net.isActiveNetworkMetered)) withContext(Dispatchers.IO) {
+                    runCatching { for (u in arts) { if (again) break; covers.keep(u) } }.onFailure { log("download: ${it.message}") }
+                    log("downloads: ${have.size} songs, ${covers.count} covers")
                 }
                 bytes = withContext(Dispatchers.IO) { songs.keptBytes() }
             } while (again)

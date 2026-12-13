@@ -100,6 +100,6 @@ fun SongRow(s: Song, current: Boolean, from: String? = null, onClick: () -> Unit
 
 @Composable
 fun Cover(url: String, dp: Int) {
-    AsyncImage(url.ifEmpty { null }, null, Modifier.size(dp.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
+    AsyncImage(pic(url), null, Modifier.size(dp.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
 }
 

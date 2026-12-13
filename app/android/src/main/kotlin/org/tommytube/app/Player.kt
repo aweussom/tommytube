@@ -52,9 +52,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.tommytube.core.Song
 
-/** a cover asked for in the size of the full player (the lists use small ones) */
-private fun big(url: String) = url.replace(Regex("=w\\d+-h\\d+"), "=w544-h544")
-
 private fun clock(ms: Long) = "%d:%02d".format(ms / 60000, ms / 1000 % 60)
 
 /** the position only moves when someone asks for it */
@@ -127,8 +124,8 @@ fun PlayerPage(ui: Ui) {
                 // the small cover under the big one: the lists have fetched it already, so it is there at once, and
                 // with no network it is the only one the phone has
                 Box(Modifier.size(300.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                    AsyncImage(player.art.ifEmpty { null }, null, Modifier.fillMaxSize())
-                    AsyncImage(big(player.art).ifEmpty { null }, null, Modifier.fillMaxSize())
+                    AsyncImage(pic(player.art), null, Modifier.fillMaxSize())
+                    AsyncImage(pic(big(player.art)), null, Modifier.fillMaxSize())
                 }
                 Text(player.title, Modifier.padding(top = 18.dp), fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(player.error.ifEmpty { player.artist }, color = if (player.error.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
