@@ -82,10 +82,14 @@ Read `TODONT.md` before proposing anything structural.
   then start the app again); fetching a fresh one is not built. `History.kt` keeps what was played, on the phone
   only; Home's "Recently played" and "You might like" (playlists holding most of the artists played and liked)
   are made from it and the catalogue.
+  **Downloads** (`Downloads.kt`): the lists the listener keeps on the phone (`downloads.json`: liked songs, own
+  playlists, catalogue playlists, albums) and one worker that fetches what is missing, on Wi-Fi unless told
+  otherwise; the files are `Songs`' kept ones (`files/kept`, outside the cache, moved there, never trimmed). A
+  refusal from YouTube (503) pauses it an hour, as the server's background work stops at a wall.
   **Search** is the phone's own, as it is typed: `core/Search.kt` has the rules of `search.js` (folding, aliases,
   exact/prefix/corrected; the same tests) and an index of its own in place of MiniSearch; `LocalSearch.kt` builds
   it at start from the catalogue. A change to the rules in `search.js` goes there too. The search key asks YouTube
-  as well. **Backup**: Android's own, only `library.json` and `history.db` (`res/xml/backup_rules*.xml`).
+  as well. **Backup**: Android's own, only `library.json`, `searches.txt`, `downloads.json` and `history.db` (`res/xml/backup_rules*.xml`).
 - `check.js`: the live check. Run it on the Pi after any change to `yt.js` or `music.js`.
 
 ## Invariants (each one measured, 2026-12-01, from radio-ai-9)

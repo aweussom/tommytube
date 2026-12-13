@@ -113,7 +113,14 @@
 - Built 2026-12-12, not yet seen on the phone: 👎 (a disliked song is passed by in a queue and never comes from a
   radio or a mix; `Library.kt`), Repeat (all, one song; the player's own repeat mode), and nothing live or video
   unasked (`Music.unasked`: radio, mixes, an artist's radio and shuffle; a song picked or in a list plays as it is).
-- Downloads to keep (offline), the library's sync with the Pi (after the move to a repository of its own),
+- **Downloads (offline): built 2026-12-13** (`Downloads.kt`, `Songs.keep`). Seen on the owner's phone the same
+  day: a 4-song playlist downloaded in seconds, the marks on its songs, the Library's Downloads section with its
+  size. Not tried: playing in flight mode, a 100-song list, waiting for Wi-Fi on mobile data, a like followed,
+  removing one, the app in the background while it fetches (the worker lives in the app's process, no service of
+  its own: a long download with the app put away may stop until it is opened again; WorkManager if it does).
+  Covers offline are whatever Coil's disk cache still has. A queue played offline skips what isn't on the phone,
+  three in a row at most; "only what is downloaded" when offline isn't built.
+- The library's sync with the Pi (after the move to a repository of its own),
   Norwegian radio stations (Radio Browser).
 - Possibly later: saving a catalogue playlist to the library, as the page does (the owner, 2026-12-12: doesn't
   think he wants it).

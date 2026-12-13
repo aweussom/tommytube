@@ -101,7 +101,7 @@ fun Tabs(ui: Ui, route: String) {
     Row(Modifier.fillMaxWidth().background(Color.Black)) {
         for ((to, label) in listOf("home" to "Home", "search" to "Search", "browse" to "Browse", "library" to "Library")) {
             val on = when (to) {
-                "library" -> route == "library" || route == "liked" || route == "disliked" || route.startsWith("mine/")
+                "library" -> route == "library" || route == "liked" || route == "disliked" || route.startsWith("mine/") || route.startsWith("kept/")
                 "browse" -> route == "browse" || route.startsWith("genre/")
                 else -> route == to
             }
@@ -236,6 +236,29 @@ fun LibraryPage(ui: Ui) {
         if (ui.lib.playlists.isEmpty()) item {
             Text("Hold a finger on a song to add it to a playlist.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (ui.down.lists.isNotEmpty()) {
+            item { Section("Downloads") }
+            items(ui.down.lists, key = { "kept " + it.id }) { k ->
+                val all = ui.down.songsOf(k)
+                val n = all.count { it.id in ui.down.have }
+                Line(k.title, if (n == all.size) count(n) else "$n of ${count(all.size)} on the phone") {
+                    ui.nav.navigate(when {
+                        k.id == "liked" || k.id.startsWith("mine/") -> k.id
+                        k.id.startsWith("pl.") || k.id.startsWith("cd.") -> "list/${k.id}"
+                        else -> "kept/${k.id}"
+                    })
+                }
+            }
+            item {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    Text(listOf("%.0f MB on the phone".format(ui.down.bytes / 1e6), ui.down.status).filter { it.isNotEmpty() }.joinToString(" • "),
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton({ ui.down.mobile = !ui.down.mobile }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                        Text(if (ui.down.mobile) "Downloading on mobile data too: on" else "Downloading on Wi-Fi only", color = Green)
+                    }
+                }
+            }
+        }
         item {
             val ctx = androidx.compose.ui.platform.LocalContext.current
             val build = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
@@ -245,9 +268,9 @@ fun LibraryPage(ui: Ui) {
     if (naming) NameDialog({ naming = false }) { ui.lib.create(it) }
 }
 
-/** liked songs, or an own playlist (`mine`: its id) */
+/** liked songs, an own playlist (`mine`: its id) or a downloaded album; `keep`: what it is called in Downloads */
 @Composable
-fun SongsPage(ui: Ui, title: String, songs: List<Song>, mine: String?) {
+fun SongsPage(ui: Ui, title: String, songs: List<Song>, mine: String?, keep: String? = null) {
     var deleting by remember { mutableStateOf(false) }
     LazyColumn {
         item {
@@ -264,6 +287,7 @@ fun SongsPage(ui: Ui, title: String, songs: List<Song>, mine: String?) {
                     Button({ ui.player.play(songs, 0) }) { Text("▶  Play") }
                     OutlinedButton({ ui.player.play(songs.shuffled(), 0) }) { Text("Shuffle") }
                 }
+                if (keep != null && (songs.isNotEmpty() || ui.down.kept(keep))) DownloadButton(ui, keep, title, songs)
             }
         }
         itemsIndexed(songs) { i, s -> SongRow(s, s.id == ui.player.id, mine) { ui.player.play(songs, i) } }
@@ -272,5 +296,22 @@ fun SongsPage(ui: Ui, title: String, songs: List<Song>, mine: String?) {
         onDismissRequest = { deleting = false }, title = { Text("Delete “$title”?") },
         confirmButton = { TextButton({ deleting = false; ui.nav.popBackStack(); ui.lib.delete(mine) }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton({ deleting = false }) { Text("Cancel") } },
+    )
+}
+
+/** Download, how far it has come, and (a tap when it is kept) Remove download */
+@Composable
+fun DownloadButton(ui: Ui, id: String, title: String, songs: List<Song>) {
+    var removing by remember { mutableStateOf(false) }
+    if (!ui.down.kept(id)) OutlinedButton({ ui.down.keep(id, title, songs) }) { Text("↓  Download", color = Color.White) }
+    else {
+        val n = songs.count { it.id in ui.down.have }
+        OutlinedButton({ removing = true }) { Text(if (n == songs.size) "✓  Downloaded" else "↓  $n of ${songs.size}", color = Green) }
+        if (n < songs.size && ui.down.status.isNotEmpty()) Text(ui.down.status, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (removing) AlertDialog(
+        onDismissRequest = { removing = false }, title = { Text("Remove the download of “$title”?") },
+        confirmButton = { TextButton({ removing = false; ui.down.remove(id) }) { Text("Remove", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton({ removing = false }) { Text("Cancel") } },
     )
 }

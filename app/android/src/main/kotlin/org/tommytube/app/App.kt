@@ -25,6 +25,7 @@ class App : Application() {
     lateinit var history: History
     lateinit var searches: Searches
     lateinit var search: LocalSearch
+    lateinit var downloads: Downloads
 
     override fun onCreate() {
         super.onCreate()
@@ -54,7 +55,10 @@ class App : Application() {
             }.onFailure { Log.w("tt", "catalog: $it") }
         }
         library = Library(File(filesDir, "library.json"))
-        songs = Songs(File(cacheDir, "songs"), yt, client) { Log.i("tt", it) }
+        songs = Songs(File(cacheDir, "songs"), File(filesDir, "kept"), yt, client) { Log.i("tt", it) }
+        downloads = Downloads(this, File(filesDir, "downloads.json"), songs, library, catalog) { Log.i("tt", it) }
+        library.onChange = downloads::run
+        downloads.run()
     }
 }
 

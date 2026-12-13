@@ -24,10 +24,14 @@ The name is a working title.
   song) and **dislike** (skipped, never played again) on the player page.
 - After three hours with no one touching it, the music stops at the end of a song; Play goes on.
 - **Library**: liked and disliked songs and your own playlists. The build (commit and time) is at its foot. A song's menu suggests a playlist named after its genre.
+- **Downloads**: a Download button on Liked songs, your own playlists, the catalogue's playlists and albums.
+  The songs are kept on the phone and play with no network; a `↓` marks each one. A downloaded list follows
+  its changes (a new like is fetched). Fetched on Wi-Fi only unless you say otherwise (Library, under
+  Downloads), and only while the app is running. A tap on "✓ Downloaded" removes it.
 - **Recently played** and **You might like** on Home, from what was played on this phone.
-- **Backup**: Android's own, to your Google account: the library, the play history and the searches.
+- **Backup**: Android's own, to your Google account: the library, the play history, the searches and the list of downloads (not the songs: they are fetched again).
 
-Not there yet: downloads for offline, Chromecast, the library shared with the server's page, Norwegian radio. `../TODO.md` has the list.
+Not there yet: Chromecast, the library shared with the server's page, Norwegian radio. `../TODO.md` has the list.
 
 ## How it works
 

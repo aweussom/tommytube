@@ -98,7 +98,7 @@ class SearchState {
 class Menu(val song: Song, val from: String?)
 
 /** what every screen needs */
-class Ui(val player: PlayerUi, val lib: Library, val catalog: Catalog, val yt: Yt, val nav: NavController, val scope: CoroutineScope) {
+class Ui(val player: PlayerUi, val lib: Library, val catalog: Catalog, val down: Downloads, val yt: Yt, val nav: NavController, val scope: CoroutineScope) {
     var menu by mutableStateOf<Menu?>(null)
     val search = SearchState()
     fun radio(s: Song) { scope.launch { runCatching { Music.unasked(yt.radio(s.id)) }.onSuccess { player.radio(s, it.filter { x -> !lib.disliked(x.id) }) } } }
@@ -114,7 +114,7 @@ val LocalUi = staticCompositionLocalOf<Ui> { error("no Ui") }
 fun Root(player: PlayerUi, app: App) {
     val nav = rememberNavController()
     val scope = rememberCoroutineScope()
-    val ui = remember { Ui(player, app.library, app.catalog, app.yt, nav, scope) }
+    val ui = remember { Ui(player, app.library, app.catalog, app.downloads, app.yt, nav, scope) }
     val search = ui.search
     val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: "home"
     CompositionLocalProvider(LocalUi provides ui) {
@@ -129,9 +129,11 @@ fun Root(player: PlayerUi, app: App) {
                 composable("artist/{id}") { ArtistPage(it.arguments?.getString("id") ?: "", player, nav) }
                 composable("player") { PlayerPage(ui) }
                 composable("library") { LibraryPage(ui) }
-                composable("liked") { SongsPage(ui, "Liked songs", ui.lib.likes, null) }
+                composable("liked") { SongsPage(ui, "Liked songs", ui.lib.likes, null, "liked") }
                 composable("disliked") { SongsPage(ui, "Disliked songs", ui.lib.dislikes, null) }
-                composable("mine/{id}") { e -> ui.lib.playlists.firstOrNull { it.id == e.arguments?.getString("id") }?.let { SongsPage(ui, it.name, it.songs, it.id) } }
+                composable("mine/{id}") { e -> ui.lib.playlists.firstOrNull { it.id == e.arguments?.getString("id") }?.let { SongsPage(ui, it.name, it.songs, it.id, "mine/${it.id}") } }
+                // a downloaded album, from what the phone kept of it (its own page asks YouTube)
+                composable("kept/{id}") { e -> ui.down.lists.firstOrNull { it.id == e.arguments?.getString("id") }?.let { SongsPage(ui, it.title, it.songs, null, it.id) } }
             }
             AskBar()
             if (player.id.isNotEmpty() && route != "player") NowBar(ui)
@@ -335,6 +337,7 @@ fun CollectionView(a: Collection, arts: List<String>, player: PlayerUi, nav: Nav
                     Button({ player.play(a.songs, 0) }) { Text("▶  Play") }
                     OutlinedButton({ player.play(a.songs.shuffled(), 0) }) { Text("Shuffle") }
                 }
+                if (a.songs.isNotEmpty()) DownloadButton(LocalUi.current, a.id, a.title, a.songs)
             }
         }
         itemsIndexed(a.songs) { i, s -> SongRow(s, s.id == player.id) { player.play(a.songs, i) } }

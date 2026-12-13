@@ -15,12 +15,39 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
-class Songs(private val dir: File, private val yt: Yt, private val client: OkHttpClient, private val log: (String) -> Unit) {
+class Songs(private val dir: File, private val keptDir: File, private val yt: Yt, private val client: OkHttpClient, private val log: (String) -> Unit) {
     private val locks = ConcurrentHashMap<String, Mutex>()
     /** how much the phone keeps of what it has played; the oldest go first */
     private val keep = 400L * 1024 * 1024
 
-    private fun have(id: String): File? = dir.listFiles { f -> f.name.startsWith("$id.") && !f.name.endsWith(".part") }?.firstOrNull()
+    private fun have(id: String): File? = sequenceOf(keptDir, dir).firstNotNullOfOrNull { d ->
+        d.listFiles { f -> f.name.startsWith("$id.") && !f.name.endsWith(".part") }?.firstOrNull()
+    }
+
+    // The songs the listener downloaded (Downloads) are in a folder of their own, outside the cache: neither trim
+    // nor Android clears it. A file is moved between the two, never copied; the player finds it wherever it is.
+    /** the ids of the songs kept */
+    fun kept(): Set<String> = keptDir.list()?.mapTo(HashSet()) { it.substringBeforeLast('.') } ?: emptySet()
+    fun keptBytes(): Long = keptDir.listFiles()?.sumOf { it.length() } ?: 0
+
+    /** fetch the song if need be, and keep it */
+    suspend fun keep(id: String) {
+        file(id)
+        locks.getOrPut(id) { Mutex() }.withLock {
+            val f = have(id) ?: throw IOException("the file went away")
+            if (f.parentFile == keptDir) return
+            keptDir.mkdirs()
+            if (!f.renameTo(File(keptDir, f.name))) throw IOException("couldn't keep the file")
+        }
+    }
+
+    /** keep only these: the others go back among the played songs, and leave when their turn comes */
+    fun keepOnly(ids: Set<String>) {
+        for (f in keptDir.listFiles() ?: return) if (f.name.substringBeforeLast('.') !in ids) {
+            dir.mkdirs()
+            if (!f.renameTo(File(dir, f.name))) f.delete()
+        }
+    }
 
     /** the song's file, fetched if the phone doesn't have it; two asks for the same song wait for one fetch */
     suspend fun file(id: String): File = locks.getOrPut(id) { Mutex() }.withLock {

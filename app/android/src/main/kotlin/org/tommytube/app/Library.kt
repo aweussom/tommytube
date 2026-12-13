@@ -14,6 +14,8 @@ import java.util.concurrent.Executors
 class Library(private val file: File) {
     private val json = Json { ignoreUnknownKeys = true }
     private val writer = Executors.newSingleThreadExecutor()
+    /** after every change (Downloads follows the liked songs and the playlists) */
+    var onChange: () -> Unit = {}
     /** newest first */
     var likes by mutableStateOf(emptyList<Song>())
         private set
@@ -36,6 +38,7 @@ class Library(private val file: File) {
             tmp.writeText(text, Charsets.UTF_8)
             tmp.renameTo(file)
         }
+        onChange()
     }
 
     fun liked(id: String) = likes.any { it.id == id }

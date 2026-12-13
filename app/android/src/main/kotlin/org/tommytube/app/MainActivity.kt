@@ -93,6 +93,7 @@ fun SongRow(s: Song, current: Boolean, from: String? = null, onClick: () -> Unit
             Text(listOf(s.artist, s.album).filter { it.isNotEmpty() }.joinToString(" • "), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (s.id in ui.down.have) Text("↓ ", fontSize = 13.sp, color = Green)
         if (s.len > 0) Text("%d:%02d".format(s.len / 60, s.len % 60), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

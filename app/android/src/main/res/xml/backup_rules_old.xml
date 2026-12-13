@@ -3,5 +3,6 @@
 <full-backup-content>
     <include domain="file" path="library.json" />
     <include domain="file" path="searches.txt" />
+    <include domain="file" path="downloads.json" />
     <include domain="database" path="history.db" />
 </full-backup-content>
