@@ -242,7 +242,9 @@ const LIST_FRESH = 6 * HOUR;
 const jobs = new Map(); // pl.… -> Promise<job> while a check runs; job: { at, head, res, done, finished }
 let covers = null; // pl.… -> { arts: [4 urls] | null, at } — the index of what's kept, and the covers
 
-const savedList = (id) => db.get("lists", id);
+// kept before 2026-12-13: with the curator's name ("Apple Music Hits")
+const unnamed = (v) => (v?.sub ? { ...v, sub: A.plain(v.sub) } : v);
+const savedList = (id) => unnamed(db.get("lists", id));
 function loadCovers() {
   if (covers) return;
   covers = new Map(db.all("covers"));
@@ -512,7 +514,7 @@ let kept = null; // pl.… -> the kept playlist (as served)
 function loadKept() {
   if (kept) return;
   kept = new Map();
-  for (const [id, v] of db.all("lists")) kept.set(id, v.sub ? { ...v, sub: A.plain(v.sub) } : v); // kept before 2026-12-13: with the curator's name
+  for (const [id, v] of db.all("lists")) kept.set(id, unnamed(v));
 }
 
 let ix = null;
