@@ -302,9 +302,13 @@ fun DownloadButton(ui: Ui, id: String, title: String, songs: List<Song>) {
     var removing by remember { mutableStateOf(false) }
     if (!ui.down.kept(id)) OutlinedButton({ ui.down.keep(id, title, songs) }) { Text("↓  Download", color = Color.White) }
     else {
-        val n = songs.count { it.id in ui.down.have }
-        OutlinedButton({ removing = true }) { Text(if (n == songs.size) "✓  Downloaded" else "↓  $n of ${songs.size}", color = Green) }
-        if (n < songs.size && ui.down.status.isNotEmpty()) Text(ui.down.status, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // what the download holds; liked songs liked since are outside it until asked for
+        val held = ui.down.lists.first { it.id == id }.let(ui.down::songsOf)
+        val later = songs.size - songs.count { s -> held.any { it.id == s.id } }
+        val n = held.count { it.id in ui.down.have }
+        OutlinedButton({ removing = true }) { Text(if (n == held.size) "✓  Downloaded" else "↓  $n of ${held.size}", color = Green) }
+        if (id == "liked" && later > 0) OutlinedButton({ ui.down.more(id, songs) }) { Text("↓  Download $later more", color = Color.White) }
+        if (n < held.size && ui.down.status.isNotEmpty()) Text(ui.down.status, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (removing) AlertDialog(
         onDismissRequest = { removing = false }, title = { Text("Remove the download of “$title”?") },

@@ -76,9 +76,13 @@ class Downloads(context: Context, private val file: File, private val songs: Son
 
     fun kept(id: String) = lists.any { it.id == id }
 
-    /** the songs of a kept list now: the library's own lists as they are, the others as last seen */
+    /**
+     * The songs of a kept list now. A playlist of the listener's own as it is; the others as last seen. Liked songs
+     * are the ones liked when Download was pressed (the owner, 2026-12-13: a like is only a like, it fetches
+     * nothing); `more` takes the later ones in.
+     */
     fun songsOf(k: Kept): List<Song> = when {
-        k.id == "liked" -> lib.likes
+        k.id == "liked" -> k.songs.filter { lib.liked(it.id) }
         k.id.startsWith("mine/") -> lib.playlists.firstOrNull { "mine/${it.id}" == k.id }?.songs ?: emptyList()
         else -> k.songs
     }
@@ -86,6 +90,13 @@ class Downloads(context: Context, private val file: File, private val songs: Son
     fun keep(id: String, title: String, songs: List<Song>) {
         if (kept(id)) return
         lists = lists + Kept(id, title, songs)
+        save()
+        run()
+    }
+
+    /** a kept list's songs are these from now on (the likes since it was downloaded) */
+    fun more(id: String, songs: List<Song>) {
+        lists = lists.map { if (it.id == id) it.copy(songs = songs) else it }
         save()
         run()
     }

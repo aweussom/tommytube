@@ -122,6 +122,12 @@
   its own: a long download with the app put away may stop until it is opened again; WorkManager if it does).
   Covers offline are whatever Coil's disk cache still has. A queue played offline skips what isn't on the phone,
   three in a row at most; "only what is downloaded" when offline isn't built.
+- **Automatic downloads** (the owner, 2026-12-13, for later; YouTube Music has it as "smart downloads"): people
+  forget to download before the flight, so the app keeps some music on the phone by itself: the listener sets how
+  much (a number of songs, or a share of the disk), and it is chosen from what they play most, their playlists
+  and likes (the owner's guess at how YouTube picks). `History.kt` has the plays. On Wi-Fi only, and it needs the
+  worker to run with the app put away (WorkManager). Until then a like fetches nothing (the owner: "a like is
+  only a like"): downloaded Liked songs are the ones liked when Download was pressed.
 - The library's sync with the Pi (after the move to a repository of its own),
   Norwegian radio stations (Radio Browser).
 - Possibly later: saving a catalogue playlist to the library, as the page does (the owner, 2026-12-12: doesn't
