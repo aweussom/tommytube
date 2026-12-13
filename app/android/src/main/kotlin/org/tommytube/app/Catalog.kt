@@ -58,13 +58,15 @@ class Catalog(context: Context) {
 
     /** the catalogue that came with the app (assets/catalog.ndjson.gz), read in when it is newer than the one here */
     fun importAsset(context: Context) {
-        val name = "catalog.ndjson.gz"
+        // The build tools unpack a .gz asset and drop the ending: the file in the APK is catalog.ndjson. (Found
+        // 2026-12-13: the catalogue in the app had never been read, the phone had only the fetched one.)
+        val name = "catalog.ndjson"
         if (context.assets.list("")?.contains(name) != true) return
-        val made = context.assets.open(name).use { GZIPInputStream(it).bufferedReader(Charsets.UTF_8).readLine() }
+        val made = context.assets.open(name).use { it.bufferedReader(Charsets.UTF_8).readLine() }
             ?.let { json.parseToJsonElement(it)["at"].num()?.toLong() } ?: return
         if (made <= prefs.getLong("at", 0)) return
         val t0 = System.currentTimeMillis()
-        val n = context.assets.open(name).use(::import)
+        val n = context.assets.open(name).use { import(it, packed = false) }
         android.util.Log.i("tt", "catalog: the app's own, $n lines in ${System.currentTimeMillis() - t0} ms")
     }
 
@@ -113,7 +115,7 @@ class Catalog(context: Context) {
     }
 
     /** replace the catalogue with the one in `gz` (catalog.ndjson.gz): all of it, or nothing */
-    fun import(gz: InputStream): Int {
+    fun import(gz: InputStream, packed: Boolean = true): Int {
         val db = helper.writableDatabase
         var lines = 0
         var made = 0L
@@ -122,7 +124,7 @@ class Catalog(context: Context) {
             for (t in listOf("page", "list", "song", "member")) db.delete(t, null, null)
             var n = 0L
             val v = ContentValues()
-            GZIPInputStream(gz, 1 shl 16).bufferedReader(Charsets.UTF_8).forEachLine { line ->
+            (if (packed) GZIPInputStream(gz, 1 shl 16) else gz).bufferedReader(Charsets.UTF_8).forEachLine { line ->
                 if (line.isEmpty()) return@forEachLine
                 val e = json.parseToJsonElement(line)
                 v.clear()
