@@ -215,16 +215,21 @@ fun NameDialog(dismiss: () -> Unit, done: (String) -> Unit) {
 @Composable
 fun LibraryPage(ui: Ui) {
     var naming by remember { mutableStateOf(false) }
-    @Composable fun Line(title: String, sub: String, act: () -> Unit) {
-        Column(Modifier.fillMaxWidth().clickable(onClick = act).padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(title, fontSize = 17.sp)
-            Text(sub, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // keep: what the line is called in Downloads; it has a pill when it is downloaded
+    @Composable fun Line(title: String, sub: String, keep: String = "", act: () -> Unit) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = act).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 17.sp)
+                Text(sub, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            OfflinePill(ui, keep)
         }
     }
     val count = { n: Int -> if (n == 1) "1 song" else "$n songs" }
+    val others = ui.down.lists.filter { it.id != "liked" && !it.id.startsWith("mine/") }
     LazyColumn {
         item { Section("Library") }
-        item { Line("♥  Liked songs", count(ui.lib.likes.size)) { ui.nav.navigate("liked") } }
+        item { Line("♥  Liked songs", count(ui.lib.likes.size), "liked") { ui.nav.navigate("liked") } }
         if (ui.lib.dislikes.isNotEmpty()) item { Line("👎  Disliked songs", count(ui.lib.dislikes.size) + ", never played from a queue or a radio") { ui.nav.navigate("disliked") } }
         item {
             Row(verticalAlignment = Alignment.Bottom) {
@@ -232,26 +237,18 @@ fun LibraryPage(ui: Ui) {
                 TextButton({ naming = true }) { Text("＋ New") }
             }
         }
-        items(ui.lib.playlists) { p -> Line(p.name, count(p.songs.size)) { ui.nav.navigate("mine/${p.id}") } }
-        if (ui.lib.playlists.isEmpty()) item {
+        items(ui.lib.playlists) { p -> Line(p.name, count(p.songs.size), "mine/${p.id}") { ui.nav.navigate("mine/${p.id}") } }
+        // the catalogue's playlists and the albums downloaded: here too, or an album couldn't be found with no network
+        items(others, key = { "kept " + it.id }) { k ->
+            Line(k.title, count(k.songs.size), k.id) { ui.nav.navigate(if (k.id.startsWith("pl.") || k.id.startsWith("cd.")) "list/${k.id}" else "kept/${k.id}") }
+        }
+        if (ui.lib.playlists.isEmpty() && others.isEmpty()) item {
             Text("Hold a finger on a song to add it to a playlist.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (ui.down.lists.isNotEmpty()) {
-            item { Section("Downloads") }
-            items(ui.down.lists, key = { "kept " + it.id }) { k ->
-                val all = ui.down.songsOf(k)
-                val n = all.count { it.id in ui.down.have }
-                Line(k.title, if (n == all.size) count(n) else "$n of ${count(all.size)} on the phone") {
-                    ui.nav.navigate(when {
-                        k.id == "liked" || k.id.startsWith("mine/") -> k.id
-                        k.id.startsWith("pl.") || k.id.startsWith("cd.") -> "list/${k.id}"
-                        else -> "kept/${k.id}"
-                    })
-                }
-            }
             item {
-                Column(Modifier.padding(horizontal = 16.dp)) {
-                    Text(listOf("%.0f MB on the phone".format(ui.down.bytes / 1e6), ui.down.status).filter { it.isNotEmpty() }.joinToString(" • "),
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+                    Text(listOf("Downloads: %.0f MB on the phone".format(ui.down.bytes / 1e6), ui.down.status).filter { it.isNotEmpty() }.joinToString(" • "),
                         fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TextButton({ ui.down.mobile = !ui.down.mobile }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
                         Text(if (ui.down.mobile) "Downloading on mobile data too: on" else "Downloading on Wi-Fi only", color = Green)
@@ -314,4 +311,14 @@ fun DownloadButton(ui: Ui, id: String, title: String, songs: List<Song>) {
         confirmButton = { TextButton({ removing = false; ui.down.remove(id) }) { Text("Remove", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton({ removing = false }) { Text("Cancel") } },
     )
+}
+
+/** the mark on a list that is downloaded: "Offline", or how far it has come */
+@Composable
+fun OfflinePill(ui: Ui, id: String, modifier: Modifier = Modifier) {
+    val k = ui.down.lists.firstOrNull { it.id == id } ?: return
+    val all = ui.down.songsOf(k)
+    val n = all.count { it.id in ui.down.have }
+    Text(if (n == all.size) "↓ Offline" else "↓ $n of ${all.size}", modifier.clip(RoundedCornerShape(10.dp)).background(Green).padding(horizontal = 7.dp, vertical = 2.dp),
+        color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
 }

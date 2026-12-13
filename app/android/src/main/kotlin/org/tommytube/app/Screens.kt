@@ -257,16 +257,20 @@ fun ShelfRow(shelf: Shelf, player: PlayerUi, nav: NavController) {
         if (all) for (c in shelf.items) {
             Row(Modifier.fillMaxWidth().clickable { open(nav, c, player) }.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 CardCover(c, 56)
-                Column(Modifier.padding(start = 12.dp)) {
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(c.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 16.sp)
                     if (c.sub.isNotEmpty()) Text(c.sub, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                OfflinePill(LocalUi.current, c.id)
             }
         }
         else LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(shelf.items) { c ->
                 Column(Modifier.width(132.dp).clickable { open(nav, c, player) }) {
-                    CardCover(c, 132)
+                    Box {
+                        CardCover(c, 132)
+                        OfflinePill(LocalUi.current, c.id, Modifier.align(Alignment.TopEnd).padding(6.dp))
+                    }
                     Text(c.title, Modifier.padding(top = 6.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 14.sp, lineHeight = 18.sp)
                     if (c.sub.isNotEmpty()) Text(c.sub, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
