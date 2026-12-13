@@ -21,12 +21,14 @@ export function pic(a, size = 400) {
 
 const title = (o) => o?.title || o?.titleLinks?.[0]?.title || "";
 const sub = (o) => (o?.subtitleLinks || []).map((s) => s.title).filter(Boolean).join(", ") || o?.subtitle || "";
+/** a playlist's subtitle without its source: Apple's curators are "Apple Music", "Apple Music Hits" (the page never names a source) */
+export const plain = (s) => (s || "").replace(/^Apple Music\s*/i, "");
 const isPlaylist = (o) => o?.contentDescriptor?.kind === "playlist" && /^pl\./.test(o.contentDescriptor.identifiers?.storeAdamID || "");
 
 /** a playlist tile as a card the page knows: { id: "pl.…", kind: "playlist", title, sub, art } */
 export function card(o) {
   if (!isPlaylist(o)) return null;
-  return { id: o.contentDescriptor.identifiers.storeAdamID, kind: "playlist", title: title(o), sub: sub(o), art: pic(o.artwork, 300) };
+  return { id: o.contentDescriptor.identifiers.storeAdamID, kind: "playlist", title: title(o), sub: plain(sub(o)), art: pic(o.artwork, 300) };
 }
 
 /** a browse, room or curator page: its shelves of playlists (shelves without playlists left out) */
@@ -67,7 +69,7 @@ export function playlist(d, id) {
   walk(d);
   const m = head?.modalPresentationDescriptor || {};
   return {
-    id, title: m.headerTitle || title(head) || "", sub: m.headerSubtitle || sub(head),
+    id, title: m.headerTitle || title(head) || "", sub: plain(m.headerSubtitle || sub(head)),
     info: (m.paragraphText || "").replace(/<[^>]+>/g, ""), art: pic(head?.artwork, 544), tracks,
   };
 }

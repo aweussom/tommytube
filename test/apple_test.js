@@ -11,7 +11,7 @@ const page = (n) => A.pageData(readFileSync(new URL(`./fixtures/${n}.html`, impo
 test("an Apple playlist: header and every track", () => {
   const p = A.playlist(page("apple-playlist"), "pl.f4d106fed2bd41149aaacabb233eb5eb");
   assert.equal(p.title, "Today’s Hits");
-  assert.equal(p.sub, "Apple Music Hits");
+  assert.equal(p.sub, "Hits"); // "Apple Music Hits": the source isn't named
   assert.match(p.info, /biggest songs/);
   assert.match(p.art, /^https:\/\/.*mzstatic\.com\/.*\/544x544bb\.jpg$/);
   assert.equal(p.tracks.length, 83);
