@@ -74,8 +74,8 @@ class YtTest {
         assertEquals(503, e.status)
         assertTrue("not a bot" in e.message!!)
         assertEquals(1, n, "one new identity")
-        assertEquals(6, http.asked.count { it.startsWith("player:") }, "the chain twice")
-        assertEquals(6, walls.size)
+        assertEquals(4, http.asked.count { it.startsWith("player:") }, "the chain twice")
+        assertEquals(4, walls.size)
     }
 
     @Test fun `refused - an identity that never delivered is replaced, one that has only after two songs`() = runTest {

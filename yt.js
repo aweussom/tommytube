@@ -13,13 +13,12 @@ const REMIX = { clientName: "WEB_REMIX", clientVersion: "1.20261104.00.00" };
 
 // (context.client, X-YouTube-Client-Name, User-Agent), tried in order. When YouTube stops answering one,
 // its version is the first thing to update (TubeHaus keeps the same table, and yt-dlp is the upstream).
+// Not ANDROID_VR, TubeHaus' third: its URLs stop after the first MB or so (TODONT).
 export const PLAYERS = [
   [{ clientName: "VISIONOS", clientVersion: "1.02", deviceMake: "Apple", deviceModel: "RealityDevice17,1", osName: "visionOS", osVersion: "26.5.23O471" },
     101, "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"],
   [{ clientName: "IOS_PRODUCER", clientVersion: "0.147.945", deviceMake: "Apple", deviceModel: "iPhone16,2", osName: "iPhone", osVersion: "18.3.2.22D82" },
     92, "com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"],
-  [{ clientName: "ANDROID_VR", clientVersion: "1.65.10", deviceMake: "Oculus", deviceModel: "Quest 3", androidSdkVersion: 32, osName: "Android", osVersion: "12L" },
-    28, "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"],
 ];
 
 export class YtError extends Error {
