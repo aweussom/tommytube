@@ -26,6 +26,21 @@ overhead). So: one explicit full range, no chunking.
 **Why not:** `LOGIN_REQUIRED` "Sign in to confirm you're not a bot" on the first try. The same request with a
 fresh `visitor_id` was OK in 110 ms.
 
+## Asking again with the same visitor identity when the audio is refused
+
+- **Tried:** on a 403 from googlevideo, a new player answer (a fresh URL) with the same `visitorData`, once; the
+  server and the app both did this until 2026-12-31.
+- **Verdict:** not enough; refused again, the identity itself is replaced (`open` in `yt.js`, `Yt.refused` and
+  `Songs.file` in the app), within the old limit of two in six hours.
+- **Why not:** some identities get a normal player answer and then 403 for every audio file: 6 of 16 fresh ones
+  (5 of 8 from the Pi, 1 of 8 from the PC, same address, same song), three tries of three each, while the others got
+  206 three of three. The app keeps its identity, so a phone that drew a bad one never played anything (search and
+  browsing were fine). Not the range's size: the whole file and 64 KB went alike.
+- **Nor replacing it at the first refused song:** one that has delivered is only doubted after two different songs
+  in a row, or one broken song would cost a good identity.
+- Seen in the same measurement: ANDROID_VR's URLs give 403 for ranges of 2 MB, the whole file and the file's end (64 KB and 1 MB at
+  the start were fine; four songs), so the last player in the chain can't deliver a whole song as we ask for it.
+
 ## Grouping unfiltered search results by shelf title
 
 **Tried:** reading `musicShelfRenderer` titles ("Songs", "Albums") as TubeHaus' notes describe (2026-12-01).

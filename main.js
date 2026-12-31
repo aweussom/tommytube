@@ -266,30 +266,15 @@ function formatFor(req) {
 
 async function audio(req, vid) {
   const prefer = formatFor(req);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const s = await yt.stream(vid, { fresh: attempt > 0, prefer });
-    const range = yt.byteRange(req.headers.get("range"), s.size);
-    if (range === false) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${s.size}` } });
-    const { start, end } = range || { start: 0, end: s.size - 1 };
-    // always a Range upstream: without one googlevideo throttles to ~33 KB/s
-    const up = await fetch(s.url, { headers: { Range: `bytes=${start}-${end}`, "User-Agent": s.ua }, signal: req.signal });
-    if ((up.status === 403 || up.status === 410) && attempt === 0) {
-      await up.body?.cancel();
-      log(`stream ${vid}: googlevideo ${up.status}, new URL`);
-      yt.forget(vid);
-      continue;
-    }
-    if (up.status !== 200 && up.status !== 206) {
-      await up.body?.cancel();
-      throw new yt.YtError(`googlevideo answered ${up.status}`, 502);
-    }
-    const headers = {
-      "Content-Type": s.mime, "Accept-Ranges": "bytes", "Content-Length": String(end - start + 1), "Cache-Control": "private, max-age=3600",
-      ...(range ? { "Content-Range": `bytes ${start}-${end}/${s.size}` } : {}),
-    };
-    return new Response(req.method === "HEAD" ? null : up.body, { status: range ? 206 : 200, headers });
-  }
-  throw new yt.YtError("googlevideo refused the stream", 502);
+  const header = req.headers.get("range");
+  const { s, up, start, end } = await yt.open(vid, { prefer, range: header, signal: req.signal });
+  if (!up) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${s.size}` } });
+  const range = yt.byteRange(header, s.size);
+  const headers = {
+    "Content-Type": s.mime, "Accept-Ranges": "bytes", "Content-Length": String(end - start + 1), "Cache-Control": "private, max-age=3600",
+    ...(range ? { "Content-Range": `bytes ${start}-${end}/${s.size}` } : {}),
+  };
+  return new Response(req.method === "HEAD" ? null : up.body, { status: range ? 206 : 200, headers });
 }
 
 // ---------------------------------------------------------------- routing
