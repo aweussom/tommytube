@@ -34,6 +34,8 @@ interface Http {
 data class Stream(
     val url: String, val mime: String, val size: Long, val itag: Int, val ua: String, val client: String,
     val title: String, val len: Int,
+    /** the identity that asked for it */
+    val visitor: String? = null,
 )
 data class Streams(val opus: Stream, val aac: Stream?)
 
@@ -110,8 +112,29 @@ class Yt(
         val v = fetchVisitor() ?: return false
         rerolls.addLast(t)
         visitor = v
+        proven = false
+        refusals.clear()
         log("new visitor identity")
         return true
+    }
+
+    // Some identities get a player answer that looks fine and then 403 for every audio file, for as long as they
+    // are used (measured 2026-12-31: 6 of 16 fresh ones, the others never). The same rule as in yt.js: an identity
+    // that never delivered is replaced when a song's second URL is refused too; one that has delivered only when
+    // two different songs are refused in a row.
+    private var proven = false
+    private val refusals = HashSet<String>() // songs refused since the last one that was delivered
+    private val trust = Mutex()
+
+    /** the song's file came */
+    suspend fun delivered(s: Stream) = trust.withLock { if (s.visitor == visitor) { proven = true; refusals.clear() } }
+
+    /** a song's fresh URL was refused as well (403); true = there is another identity to try with */
+    suspend fun refused(vid: String, s: Stream): Boolean = trust.withLock {
+        if (s.visitor != visitor) return true // replaced already, for another song
+        refusals.add(vid)
+        if (proven && refusals.size < 2) return false
+        reroll()
     }
 
     // ---------------------------------------------------------------- InnerTube
@@ -173,7 +196,7 @@ class Yt(
     private fun playable(d: JsonElement?) =
         d["playabilityStatus"]["status"].str() == "OK" && d["streamingData"]["adaptiveFormats"].arr().any { !it["url"].str().isNullOrEmpty() }
 
-    private class Answer(val d: JsonElement, val client: String, val ua: String)
+    private class Answer(val d: JsonElement, val client: String, val ua: String, val visitor: String?)
 
     /** the first player answer with plain stream URLs; all walled -> a new visitor identity, once */
     private suspend fun askPlayers(vid: String): Answer {
@@ -183,6 +206,7 @@ class Yt(
         for (attempt in 0 until 2) {
             var allWalled = true
             for (p in PLAYERS) {
+                val who = visitorId()
                 val d = try {
                     call("player", body, client = p.client, cid = p.cid, ua = p.ua, timeoutMs = 20_000)
                 } catch (e: YtError) {
@@ -191,7 +215,7 @@ class Yt(
                     allWalled = false
                     continue
                 }
-                if (playable(d)) return Answer(d, p.name, p.ua)
+                if (playable(d)) return Answer(d, p.name, p.ua, who)
                 if (!walled(d)) { allWalled = false; if (firstRefusal == null || walled(firstRefusal)) firstRefusal = d }
                 else { if (firstRefusal == null) firstRefusal = d; onWall("${p.name} player: LOGIN_REQUIRED") }
             }
@@ -212,7 +236,7 @@ class Yt(
      */
     suspend fun stream(vid: String, fresh: Boolean = false, prefer: String = "opus"): Stream {
         val both = streamLock.withLock {
-            streams[vid]?.takeIf { !fresh && now() < it.until }?.streams ?: ask(vid).also { s ->
+            streams[vid]?.takeIf { !fresh && now() < it.until && it.streams.opus.visitor == visitor }?.streams ?: ask(vid).also { s ->
                 val expire = Regex("[?&]expire=(\\d+)").find(s.opus.url)?.groupValues?.get(1)?.toLongOrNull()?.times(1000) ?: (now() + 3600_000L)
                 streams[vid] = Kept(minOf(expire - 10 * 60_000L, now() + 5 * 3600_000L), s)
                 if (streams.size > 500) streams.entries.removeIf { now() > it.value.until }
@@ -230,7 +254,7 @@ class Yt(
             f?.let {
                 Stream(
                     it["url"].str()!!, it["mimeType"].str()!!.substringBefore(";"), it["contentLength"].num()!!.toLong(), it["itag"].num()!!.toInt(),
-                    a.ua, a.client, a.d["videoDetails"]["title"].str() ?: "", a.d["videoDetails"]["lengthSeconds"].num()?.toInt() ?: 0,
+                    a.ua, a.client, a.d["videoDetails"]["title"].str() ?: "", a.d["videoDetails"]["lengthSeconds"].num()?.toInt() ?: 0, a.visitor,
                 )
             }
         }

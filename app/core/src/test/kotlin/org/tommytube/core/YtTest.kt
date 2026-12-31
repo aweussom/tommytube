@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -75,6 +76,28 @@ class YtTest {
         assertEquals(1, n, "one new identity")
         assertEquals(6, http.asked.count { it.startsWith("player:") }, "the chain twice")
         assertEquals(6, walls.size)
+    }
+
+    @Test fun `refused - an identity that never delivered is replaced, one that has only after two songs`() = runTest {
+        var n = 0
+        val http = Fake { e, _, _ -> if (e == "visitor_id") visitor(++n) else Http.Response(200, ok) }
+        val yt = Yt(http)
+        val a = yt.stream("a")
+        assertEquals("V1", a.visitor)
+        assertTrue(yt.refused("a", a), "never delivered: replaced at once")
+        assertTrue(yt.refused("b", a), "replaced already, for the other song")
+        assertEquals(2, n)
+        val b = yt.stream("a")
+        assertEquals("V2", b.visitor, "the old identity's URL isn't used again")
+        yt.delivered(b)
+        assertFalse(yt.refused("x", b))
+        assertFalse(yt.refused("x", b), "the same song again says nothing new")
+        yt.delivered(b)
+        assertFalse(yt.refused("y", b), "a delivery in between: counted afresh")
+        assertTrue(yt.refused("z", b))
+        assertEquals(3, n)
+        assertFalse(yt.refused("a", yt.stream("a")), "two new identities in six hours, no more")
+        assertEquals(3, n)
     }
 
     @Test fun `call - 404 is not found, and a search is parsed`() = runTest {

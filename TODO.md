@@ -108,7 +108,7 @@
   finds nothing. Left so (the owner: a newly fetched catalogue needs it built anyway).
 - Seen by the owner on the phone (2026-12-12): playing with the screen locked, next and pause from there, Browse
   and the genre pages. Not tried: mobile network, an hour with the screen locked, the app swiped away, Bluetooth
-  and headset keys, a 403 on the file (the new lookup), deleting a playlist, seeking.
+  and headset keys, deleting a playlist, seeking.
 - The player's volatile values (`PLAYERS` in `Yt.kt`) fetched from the server, so a YouTube change doesn't need a new APK.
 - Built 2026-12-12, not yet seen on the phone: 👎 (a disliked song is passed by in a queue and never comes from a
   radio or a mix; `Library.kt`), Repeat (all, one song; the player's own repeat mode), and nothing live or video

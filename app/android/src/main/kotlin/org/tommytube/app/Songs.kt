@@ -15,6 +15,9 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
+/** YouTube wouldn't give the file (403, 410) */
+private class Refused(message: String) : IOException(message)
+
 class Songs(private val dir: File, private val keptDir: File, private val yt: Yt, private val client: OkHttpClient, private val log: (String) -> Unit) {
     private val locks = ConcurrentHashMap<String, Mutex>()
     /** how much the phone keeps of what it has played; the oldest go first */
@@ -52,18 +55,20 @@ class Songs(private val dir: File, private val keptDir: File, private val yt: Yt
     /** the song's file, fetched if the phone doesn't have it; two asks for the same song wait for one fetch */
     suspend fun file(id: String): File = locks.getOrPut(id) { Mutex() }.withLock {
         have(id)?.let { it.setLastModified(System.currentTimeMillis()); return it }
-        var failed: IOException? = null
-        // a refused URL (403: it was made for another address, or has expired) is asked for again, once
-        for (attempt in 0..1) {
-            val s = yt.stream(id, fresh = attempt > 0)
+        // a refused URL (403: it was made for another address, or has expired) is asked for again, once; refused
+        // again, the identity it was asked for with may be one that never gets a file, and is replaced (Yt.refused)
+        var fresh = false
+        while (true) {
+            val s = yt.stream(id, fresh)
             try {
-                return fetch(id, s)
+                return fetch(id, s).also { yt.delivered(s) }
             } catch (e: IOException) {
                 log("fetch $id: ${e.message}")
-                failed = e
+                if (fresh && !(e is Refused && yt.refused(id, s))) throw e
+                fresh = true
             }
         }
-        throw failed!!
+        @Suppress("UNREACHABLE_CODE") error("")
     }
 
     private suspend fun fetch(id: String, s: Stream): File = withContext(Dispatchers.IO) {
@@ -73,6 +78,7 @@ class Songs(private val dir: File, private val keptDir: File, private val yt: Yt
         val req = Request.Builder().url(s.url).header("Range", "bytes=0-${s.size - 1}").header("User-Agent", s.ua).build()
         try {
             client.newCall(req).execute().use { r ->
+                if (r.code == 403 || r.code == 410) throw Refused("YouTube answered ${r.code} for the file")
                 if (r.code != 200 && r.code != 206) throw IOException("YouTube answered ${r.code} for the file")
                 part.outputStream().use { r.body.byteStream().copyTo(it, 64 * 1024) }
             }
