@@ -52,7 +52,7 @@ Read `TODONT.md` before proposing anything structural.
   (`match.pick`, tracks marked `loose`: the length first; else artist and title alone, and no edit or other
   version; the owner, 2026-12-12, for these only). Checked, kept and walked like Apple's playlists. The file was
   made once, by hand (MusicBrainz: one request a second at most, it shuts the door for a while otherwise).
-- `catalog.js` + `deploy/catalog.sh`: **the catalogue for the app** (branch `app`): every verified playlist with
+- `catalog.js` + `deploy/catalog.sh`: **the catalogue for the app**: every verified playlist with
   its songs, home and the genres as `state/catalog/catalog.ndjson.gz`, and `catalog.json` with its time, size and
   SHA-256. From pi's crontab on 9c98 at 05:10, in a one-off container (not in the server: too much memory);
   `main.js` serves `/catalog/` and the Caddyfile leaves it open (the app can't sign in; it holds what the public
@@ -67,7 +67,7 @@ Read `TODONT.md` before proposing anything structural.
   A new page file must also be in `sw.js` `FILES` and the Caddyfile's `@open`; a changed Caddyfile needs
   `docker compose restart caddy` (a single-file mount doesn't follow `git pull`).
 - `notify.js`: mail to the owner by **nodemailer** over SMTP (Gmail by default; `deno task alert-test`); does nothing unless configured.
-- `app/` (branch `app`, to move to a repository of its own): **the Android app, plain Kotlin**, which plays
+- `app/`: **the Android app, plain Kotlin**, which plays
   straight from YouTube on the phone, without the Pi. `core/` is `yt.js` and `music.js` translated (`Yt.kt`,
   `Music.kt`; no Android, tested on the PC against the same `test/fixtures`: `./gradlew :core:test`); a fix in
   `yt.js` or `music.js` goes there too. `android/` is the app (Compose, Media3): `PlaybackService` owns the queue
@@ -159,8 +159,9 @@ Read `TODONT.md` before proposing anything structural.
   being replaced (TODO.md "Standard parts").
 - **Page: no framework, no build step.** Plain JS modules in `public/`; avoiding a heavy JavaScript stack in the
   browser was the point, and still is.
-- **On `main`, never `git add -A` or `git commit -a` with new files about**: `app/` is on disk there too (the
-  app's build outputs, its catalogue, `local.properties`), and only branch `app` has the `.gitignore` for it.
-  Name the files. (2026-12-13: 1,363 build files went to GitHub that way and had to be force-pushed away.)
+- **One branch, `main`**, for the server, the page and the app (branch `app` was merged and deleted 2026-12-31: a fix to
+  YouTube's moving parts goes into both `yt.js` and `Yt.kt`, and had to be made on two branches). Name the files when
+  committing, never `git add -A` or `git commit -a` with new files about. (2026-12-13: 1,363 of the app's build files
+  went to GitHub that way and had to be force-pushed away; `app/.gitignore` covers them now.)
 - Deno permissions stay narrow (`deno.json` tasks and the systemd unit list them).
 - The radio station on the same Pi comes first: the unit runs at `Nice=5` with `MemoryMax=300M`.

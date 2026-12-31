@@ -24,8 +24,8 @@ Your devices only talk to your server. The server asks YouTube Music and Apple M
 and apps do and passes the audio through, so they see your home address, never your phone's. No YouTube or Apple
 account, no ads; the Google account is only for signing in to your own server.
 
-There is also an **Android app** that plays straight from YouTube Music on the phone, without the server (branch
-`app`, folder `app/`, with a README of its own; to become a repository of its own).
+There is also an **Android app** that plays straight from YouTube Music on the phone, without the server (folder
+`app/`, with a README of its own).
 
 It's built from the usual parts, so there's little of its own to understand: **Caddy** (certificate, reverse
 proxy), **oauth2-proxy** (sign-in with Google), and the server on **Hono**, **SQLite** (`node:sqlite`),

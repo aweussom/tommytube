@@ -100,7 +100,7 @@
   `server/sabr/` is the reference; it's large (BotGuard in jsdom), so not before it's needed.
 - A daily `deno task check` on the Pi (cron/systemd timer) that tells you when YouTube changed something.
 
-## The app (`app/`, branch `app`)
+## The app (`app/`)
 
 - Android's backup of the library and the history is switched on, not yet seen to restore (reinstall, or
   `adb shell bmgr backupnow org.tommytube.app`). Sync with the Pi's library (`public/library.js`) is a separate question.
