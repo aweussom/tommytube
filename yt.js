@@ -80,8 +80,30 @@ async function reroll() {
   if (!v) return false;
   rerolls.push(now);
   visitor = v;
+  proven = false;
+  refusals.clear();
+  streams.clear(); // their URLs belong to the identity that asked for them
   config.log("new visitor identity");
   return true;
+}
+
+// Some identities get a player answer that looks fine and then 403 for every audio file, for as long as they are
+// used (measured 2026-12-31: 6 of 16 fresh ones, the others never). So an identity that never delivered is
+// replaced when a song's second URL is refused too. One that has delivered is only doubted when two different
+// songs are refused in a row: a single song may have something wrong of its own.
+let proven = false;
+const refusals = new Set(); // songs refused since the last one that was delivered
+let replacing = null;
+function delivered(s) {
+  if (s.visitor === visitor) { proven = true; refusals.clear(); }
+}
+/** a song's fresh URL was refused as well; true = there is another identity to try with */
+async function refused(vid, s) {
+  if (s.visitor !== visitor) return true; // replaced already, for another song
+  refusals.add(vid);
+  if (proven && refusals.size < 2) return false;
+  replacing ||= reroll().finally(() => (replacing = null));
+  return await replacing;
 }
 
 // ---------------------------------------------------------------- InnerTube
@@ -135,6 +157,7 @@ async function askPlayers(vid) {
     let allWalled = true;
     for (const [client, cid, ua] of PLAYERS) {
       let d;
+      const who = await visitorId();
       try {
         d = await call("player", { videoId: vid, contentCheckOk: true, racyCheckOk: true }, { client, cid, ua, timeout: 20000 });
       } catch (e) {
@@ -143,7 +166,7 @@ async function askPlayers(vid) {
         allWalled = false;
         continue;
       }
-      if (playable(d)) return { d, client: client.clientName, ua };
+      if (playable(d)) return { d, client: client.clientName, ua, visitor: who };
       if (!walled(d)) { allWalled = false; if (!firstRefusal || walled(firstRefusal)) firstRefusal = d; }
       else { firstRefusal ||= d; config.onWall(`${client.clientName} player: LOGIN_REQUIRED`); }
     }
@@ -162,7 +185,7 @@ export function pickAudio(formats, prefer = "opus") {
   return pick || audio.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0))[0] || null;
 }
 
-// video id -> { at, until, stream: {url, mime, size, ua, client, title, len} }; in-flight asks shared
+// video id -> { at, until, stream: {url, mime, size, ua, client, visitor, title, len} }; in-flight asks shared
 const streams = new Map();
 const pending = new Map();
 
@@ -180,16 +203,16 @@ function streamsFor(vid, fresh) {
   if (pending.has(vid)) return pending.get(vid);
   const p = (async () => {
     const t0 = Date.now();
-    const { d, client, ua } = await askPlayers(vid);
+    const { d, client, ua, visitor: who } = await askPlayers(vid);
     const make = (f) => f && {
-      url: f.url, mime: f.mimeType.split(";")[0], size: Number(f.contentLength), itag: f.itag, ua, client,
+      url: f.url, mime: f.mimeType.split(";")[0], size: Number(f.contentLength), itag: f.itag, ua, client, visitor: who,
       title: d.videoDetails?.title || "", len: Number(d.videoDetails?.lengthSeconds) || 0,
     };
     const opus = make(pickAudio(d.streamingData.adaptiveFormats, "opus")), aac = make(pickAudio(d.streamingData.adaptiveFormats, "aac"));
     if (!opus) throw new YtError("No audio for this video", 404);
     const expire = Number(new URL(opus.url).searchParams.get("expire")) * 1000 || Date.now() + 3600e3;
     const both = { opus, aac };
-    streams.set(vid, { at: Date.now(), until: Math.min(expire - 10 * 60e3, Date.now() + 5 * 3600e3), stream: both });
+    if (who === visitor) streams.set(vid, { at: Date.now(), until: Math.min(expire - 10 * 60e3, Date.now() + 5 * 3600e3), stream: both });
     if (streams.size > 500) for (const [k, v] of streams) if (Date.now() > v.until || streams.size > 400) streams.delete(k);
     config.log(`player ${vid} ${client} itag ${opus.itag}/${aac?.itag} in ${Date.now() - t0} ms`);
     return both;
@@ -198,7 +221,28 @@ function streamsFor(vid, fresh) {
   return p;
 }
 
-export const forget = (vid) => streams.delete(vid);
+/**
+ * A song's audio from googlevideo: { s, up, start, end }, `up` the answer (206) to an explicit range, never without
+ * one (throttled to ~33 KB/s). range: the player's Range header, if any; one the file doesn't have: { s, up: null }.
+ * A refused URL (403/410) is asked for again, once; refused again, the identity is replaced (see `refused`).
+ */
+export async function open(vid, { prefer = "opus", range = null, signal } = {}) {
+  let fresh = false;
+  for (;;) {
+    const s = await stream(vid, { fresh, prefer });
+    const r = byteRange(range, s.size);
+    if (r === false) return { s, up: null };
+    const { start, end } = r || { start: 0, end: s.size - 1 };
+    const up = await fetch(s.url, { headers: { Range: `bytes=${start}-${end}`, "User-Agent": s.ua }, signal });
+    if (up.status === 200 || up.status === 206) { delivered(s); return { s, up, start, end }; }
+    await up.body?.cancel();
+    if (up.status !== 403 && up.status !== 410) throw new YtError(`googlevideo answered ${up.status}`, 502);
+    config.log(`stream ${vid}: googlevideo ${up.status}${fresh ? " again" : ", new URL"}`);
+    streams.delete(vid);
+    if (fresh && !(await refused(vid, s))) throw new YtError("googlevideo refused the stream", 502);
+    fresh = true;
+  }
+}
 
 /** "bytes=a-b" / "bytes=a-" / "bytes=-n" -> {start, end} in a file of `size` bytes; null = the whole file; false = unsatisfiable */
 export function byteRange(header, size) {

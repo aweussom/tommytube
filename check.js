@@ -54,9 +54,10 @@ await step("player", async () => { s = await yt.stream(song.id); return `${s.cli
 await step("stream", async () => {
   must(s, "no player");
   const at = Math.floor(s.size * 0.7);
-  const r = await fetch(s.url, { headers: { Range: `bytes=${at}-${at + 262143}`, "User-Agent": s.ua } });
-  const n = (await r.arrayBuffer()).byteLength;
-  must(r.status === 206 && n === 262144, `${r.status}, ${n} bytes`);
-  return `256 KB at 70 %`;
+  // as the server fetches it: an identity YouTube refuses the audio is replaced (the note says so)
+  const got = await yt.open(song.id, { range: `bytes=${at}-${at + 262143}` });
+  const n = (await got.up.arrayBuffer()).byteLength;
+  must(got.up.status === 206 && n === 262144, `${got.up.status}, ${n} bytes`);
+  return `256 KB at 70 %${got.s.visitor === s.visitor ? "" : ", after a new visitor identity"}`;
 });
 Deno.exit(failed ? 1 : 0);

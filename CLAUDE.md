@@ -100,6 +100,8 @@ Read `TODONT.md` before proposing anything structural.
 - **Always send a `Range` header to googlevideo.** Without one the download is throttled to ~33 KB/s
   (112 s for a 3.7 MB song); with `Range: bytes=0-<size-1>` the same file takes ~0.4 s. `main.js` turns
   a request with no Range into a full explicit range upstream.
+- **A visitor identity can be refused all audio** (403 on every file, though the player answers OK; 6 of 16 fresh ones,
+  2026-12-31): `yt.open` (the app: `Songs.file` with `Yt.refused`) replaces it. Fetch audio through those, not by hand.
 - **Stream URLs only work from the address that asked for them**, so the audio must go through this
   server; the phone can never be handed a googlevideo URL.
 - **Parse by structure, not by labels.** Unfiltered search is a flat list of rows (no shelves since late
