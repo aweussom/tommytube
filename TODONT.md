@@ -1,6 +1,7 @@
 # TODONT
 
-Things tried that didn't work, or work but aren't worth it. What was tried, the verdict, and why not.
+Things tried that didn't work, or work but aren't worth it. What was tried, the verdict, and why not. For the server,
+its page and the app (`app/`) alike.
 
 ## A pure browser app talking to YouTube directly (no server)
 
@@ -38,8 +39,24 @@ fresh `visitor_id` was OK in 110 ms.
   browsing were fine). Not the range's size: the whole file and 64 KB went alike.
 - **Nor replacing it at the first refused song:** one that has delivered is only doubted after two different songs
   in a row, or one broken song would cost a good identity.
-- Seen in the same measurement: ANDROID_VR's URLs give 403 for ranges of 2 MB, the whole file and the file's end (64 KB and 1 MB at
-  the start were fine; four songs), so the last player in the chain can't deliver a whole song as we ask for it.
+
+## ANDROID_VR as the third player client
+
+- **Tried:** the last in the chain in `yt.js` and `Yt.kt` (from TubeHaus' `ENG_PLAYERS`), until 2026-12-31.
+- **Verdict:** taken out. The chain is VISIONOS, then IOS_PRODUCER.
+- **Why not:** it answers OK with a URL, but the URL only gives the start of the file: on four songs of 3.1 to 4.9 MB,
+  the first 64 KB and the first 1 MB were 206, and 2 MB, the whole file and the last 64 KB were 403, while the two others
+  gave all of it with the same identity. Smaller ranges don't help, then. In the chain it did harm: an answer that looks
+  fine followed by a 403 looks like a refused identity (above), and could cost a good one.
+- **To try it again** (when TubeHaus or yt-dlp says it gives whole files): client name id `28`, and
+
+  ```js
+  { clientName: "ANDROID_VR", clientVersion: "1.65.10", deviceMake: "Oculus", deviceModel: "Quest 3",
+    androidSdkVersion: 32, osName: "Android", osVersion: "12L" }
+  "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
+  ```
+
+  Test the last 64 KB of a file, not only the first.
 
 ## Grouping unfiltered search results by shelf title
 
@@ -127,6 +144,7 @@ so the full crawl takes **3–4 months** at 1,000 a day (instead of ~38 h uncapp
 **Why not:** Brevo answered "API Key is not enabled" (the key is switched off in the account, likely why Brevo
 "stopped working" earlier). The owner: "my gmail works fine". `notify.js` speaks SMTP itself (Gmail with an app
 password, tested to AUTH on 465 and 587), and keeps the Brevo path for when a key is enabled.
+**Update 2026-12-01 (evening):** `notify.js` is nodemailer now; Brevo works as any other SMTP server (`TT_SMTP_HOST`).
 
 ## Rewriting state/found.json every 5 seconds
 
@@ -146,8 +164,8 @@ fixed that. An SQLite *file* with WAL would write only changed pages too, but ev
 Revisit if search or filtering ever needs real queries.
 **Update 2026-12-01 (reversed):** the "first dependency" argument is gone: the owner wants the server built the
 standard way, not dependency-free (CLAUDE.md Conventions). SQLite *on disk* (WAL) is the standard answer for this
-kind of state, and `found.log` is a home-made write-ahead log. Planned: TODO.md "Standard parts", item 2. Still
-not "SQLite in RAM": the RAM part was never the problem.
+kind of state, and `found.log` is a home-made write-ahead log. Built the same evening (`db.js`); `found.json` and
+`found.log` are gone. Still not "SQLite in RAM": the RAM part was never the problem.
 
 ## youtubei.js instead of yt.js
 
@@ -229,3 +247,12 @@ vacuum, and `autoVacuum: false`.
   The shared code is about 1,500 lines of pure, tested logic, and translating it took an hour with the same saved
   answers as tests (the owner: one codebase mattered in the old days; with today's harnesses it doesn't). The APK
   went from 22 MB to 13 MB. The price: a fix to YouTube's moving parts is now made twice, in `yt.js` and `Yt.kt`.
+
+## The app on a branch, and in a repository, of its own
+
+- **Tried:** the Android app on branch `app` (2026-12-12 to 12-31), meant to move to a repository of its own.
+- **Verdict:** one repository and one branch, `main` (2026-12-31, the owner).
+- **Why not:** the app and the server share what breaks most often: `Yt.kt` is `yt.js` translated, the tests read the same
+  saved answers, and the catalogue is made by one for the other. The 403 fix of 2026-12-31 had to be made in both and
+  committed twice, on two branches; these documents had drifted apart; and only branch `app` ignored the app's build
+  files, so 1,363 of them went to GitHub from `main` (2026-12-13).

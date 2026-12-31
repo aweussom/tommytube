@@ -1,10 +1,20 @@
 # TommyTube
 
-(Called Husmusikk until 2026-12-01.)
+Music for the house, in two parts that live in this one repository:
 
-Music for the house, from a small computer at home: a Deno server and a web app for Android and iPhone, and for
-any browser (a kitchen radio that is a Pi with a touch screen, a laptop). It runs in Docker, open to the internet
-with a real certificate and sign-in with Google, so a phone away from home talks to the house directly.
+- **The server and its web page**: a small computer at home (a Raspberry Pi 4 is plenty) that any browser plays from:
+  iPhone, Android, a laptop, a kitchen radio with a touch screen. It runs in Docker, open to the internet with a real
+  certificate and sign-in with Google, so a phone away from home talks to the house directly.
+- **The Android app** ([`app/`](app/README.md)): plays straight from YouTube Music on the phone, without the server.
+  The server only makes its catalogue, and a copy of that ships inside the app.
+
+| You have | Use |
+|---|---|
+| an iPhone or iPad | the page, added to the Home Screen |
+| an Android phone | the app, or the page installed from Chrome |
+| a computer or a kitchen radio | the page |
+
+What they have in common:
 
 - **Apple Music's editorial side**: charts (Top 100 Norway, Global, …), editorial playlists, genres and moods, and
   Apple's **Sing** lists, played from **YouTube Music**. Every song is checked to be the same recording on
@@ -15,22 +25,21 @@ with a real certificate and sign-in with Google, so a phone away from home talks
 - **The hits of a year**, 1958–2022: the songs that topped Norway's singles chart that year, and from 1988 to
   2016 the songs of that year's compilation discs (some 200 a year in the 1990s).
 - **Radio that stays on topic**: a station is built from Apple's *similar artists* for the song's artist and their
-  top songs (official audio, no live versions), not from YouTube's radio. After a playlist, the station is made
+  top songs (official audio, no live versions), not from YouTube's radio (on the page; after a single song the app
+  uses YouTube Music's own, live versions and videos left out). After a playlist, the station is made
   from the whole list: mostly its own artists, the ones with most songs most, and some from playlists like it.
 - Search with suggestions while typing, albums, artists, a queue, liked and disliked songs, your own playlists,
-  lock-screen and headset controls, **offline** playlists. Several devices can play different things at once.
+  lock-screen and headset controls, **offline** playlists.
 
-Your devices only talk to your server. The server asks YouTube Music and Apple Music the way their own web pages
-and apps do and passes the audio through, so they see your home address, never your phone's. No YouTube or Apple
-account, no ads; the Google account is only for signing in to your own server.
+With the page, your devices only talk to your server, and several can play different things at once. The server asks
+YouTube Music and Apple Music the way their own web pages and apps do and passes the audio through, so they see your
+home address, never your phone's. No YouTube or Apple account, no ads; the Google account is only for signing in to your
+own server.
 
-There is also an **Android app** that plays straight from YouTube Music on the phone, without the server (folder
-`app/`, with a README of its own).
-
-It's built from the usual parts, so there's little of its own to understand: **Caddy** (certificate, reverse
+The server is built from the usual parts, so there's little of its own to understand: **Caddy** (certificate, reverse
 proxy), **oauth2-proxy** (sign-in with Google), and the server on **Hono**, **SQLite** (`node:sqlite`),
-**MiniSearch** and **nodemailer**, about 2,100 lines of JavaScript. The page is plain JavaScript, no framework,
-no build step.
+**MiniSearch** and **nodemailer**, about 2,200 lines of JavaScript. The page is plain JavaScript, no framework,
+no build step. The app is plain Kotlin (Jetpack Compose, Media3).
 
 The YouTube engine (visitor identity, the player-client chain, stream lookup) is ported from
 [TubeHaus](https://github.com/biolend83/tubehaus) by biolend83 (AGPL-3.0), music-only. Thank you. A daily GitHub
@@ -40,7 +49,7 @@ Action opens an issue here when TubeHaus changes that code.
 > them this way is a grey area under their terms. It's meant for a household's own use. `deno task check` tells
 > you which step broke when one does.
 
-## Run your own
+## Run your own server
 
 You need an always-on Linux machine at home with Docker (a Raspberry Pi 4 is plenty), a name for your home
 address, and a Google account to make a sign-in client with. `compose.yaml` runs three containers:
@@ -84,13 +93,15 @@ The ports, so the numbers below don't confuse:
 6. **Start**: `TT_VERSION=$(git describe --always --dirty) docker compose up -d --build`. The first build of the
    Caddy image takes a few minutes on a Pi. Then `docker compose logs -f`, and open your address.
 7. **On the phones**: open the address, sign in with Google, then:
-   - **Android**: Chrome → menu → **Add to Home screen** → **Install**.
+   - **Android**: Chrome → menu → **Add to Home screen** → **Install**. (Or the [app](app/README.md), which needs neither
+     the address nor the sign-in.)
    - **iPhone**: Safari → Share → **Add to Home Screen**. iPhones get AAC instead of Opus, automatically; it
      plays on with the screen locked, with previous/next on the lock screen.
 8. **Mail when YouTube walls** (optional): the first sign of a bot wall pauses the background for 24 h and mails
    you. In `.env`:
-   - **Gmail**: `TT_SMTP_USER=you@gmail.com` and `TT_SMTP_PASS=` an [app password](https://myaccount.google.com/apppasswords)
-     (needs 2-step verification). Any other SMTP server: also `TT_SMTP_HOST`, `TT_SMTP_PORT` (465 TLS, 587 STARTTLS).
+   - **Gmail**: `TT_SMTP_USER=you@gmail.com` and `TT_SMTP_PASS=` an [app
+     password](https://myaccount.google.com/apppasswords) (needs 2-step verification). Any other SMTP server: also
+     `TT_SMTP_HOST`, `TT_SMTP_PORT` (465 TLS, 587 STARTTLS).
    - **Brevo** or another provider: its SMTP server in `TT_SMTP_HOST` (Brevo: `smtp-relay.brevo.com`, port 587).
    - `TT_ALERT_TO`: where it goes (default: the SMTP account). Test:
      `docker compose exec tommytube deno task alert-test`.
@@ -148,7 +159,7 @@ without `--install` later. If a phone can't open the address: switch Tailscale o
 | `TT_LIBRARY_USER` | (none) | whose library a device without sign-in (Tailscale, LAN) shares: an e-mail address |
 | `TT_STATE` | `./state` | `tommytube.db`: visitor identity, verified songs, checked playlists, covers, pages, each person's library |
 
-### Develop
+## Develop
 
 ```sh
 deno task start     # http://127.0.0.1:8796
@@ -156,14 +167,29 @@ deno task test      # parsers and the same-recording rule against saved answers 
 deno task check     # live check against YouTube, one line per step; run it on the server
 ```
 
+The app is built with Gradle: see [`app/README.md`](app/README.md). Its `core` is `yt.js`, `music.js` and `search.js`
+translated to Kotlin and tested against the same saved answers (`test/fixtures`), so a fix in one goes in the other, in
+the same commit.
+
+| | |
+|---|---|
+| `*.js` | the server |
+| `public/` | the page |
+| `app/` | the Android app: `core/` (YouTube, parsers, search), `android/` (the app itself) |
+| `seed/` | songs already verified, the compilation discs, Norway's number ones |
+| `deploy/` | Caddy, backup, the catalogue, the way without Docker |
+| `test/` | tests and saved answers, shared by the server and the app |
+
 `CLAUDE.md` has the invariants (each measured) and how to work on the code; `TODONT.md` what was tried and
 dropped, and why; `TODO.md` what's next.
 
-## Use it
+## Use the page
+
+(The app works much the same; what it does differently is in its own README.)
 
 - **Home**: charts and editorial playlists first, then new albums and more.
-- **Search**: the search box, and the genre tiles under it (Sing, Pop, Rock & metal, … Moods, Decades & seasons;
-  Year by year, Absolute Music and Mr Music are among the last). Your earlier searches are listed under an empty box: tap one to
+- **Search**: the search box, and the genre tiles under it (Sing, Pop, Rock & metal, … Moods, Decades & seasons; Year by
+  year, Absolute Music and Mr Music are among the last). Your earlier searches are listed under an empty box: tap one to
   search again, ✕ to forget it.
 - **Library**: liked songs, your playlists, saved playlists and albums, artists you've visited.
 - Tap a song in search: it plays, then a station follows, and goes on as long as you listen. Tap a song in a
@@ -176,7 +202,7 @@ dropped, and why; `TODO.md` what's next.
   from), 👎 dislike (skipped, never played again), ♡ like.
 - `⋯` on any song: add to playlist, play next, add to queue, start radio, go to album/artist, like, dislike.
 - ⬇ on a playlist, an album, Liked songs or your own playlist downloads it to this device (best as a
-  Home Screen app). It then plays without the Pi or a network, follows the list when Apple changes it, and
+  Home Screen app). It then plays without the server or a network, follows the list when Apple changes it, and
   Library shows what's downloaded and the space used. Tap ⬇ again to remove it.
 - 👎 on the playing song skips it after 2.5 s; tap 👎 again or ♡ in that time to keep it. Library has the
   Disliked songs too.
@@ -210,46 +236,24 @@ dropped, and why; `TODO.md` what's next.
 | `GET /stream/<id>` | the audio, byte ranges; AAC/MP4 for iPhone and Safari, Opus/WebM otherwise; `?f=aac` or `?f=opus` to choose |
 | `POST /api/library` | a device's changes to the library in, what it lacks out (`public/library.js`) |
 | `GET /catalog/catalog.json`, `catalog.ndjson.gz` | every checked playlist with its songs, for the Android app; open without sign-in |
-| `GET /api/version?have=<build>` | `{version}`: the Pi's build (`git describe` at deploy); `have` tells it the page's |
+| `GET /api/version?have=<build>` | `{version}`: the server's build (`git describe` at deploy); `have` tells it the page's |
 | `GET /api/health` | `{ok, version, clients, up, cached, walk}`; `clients`: the pages seen in 24 h with their build |
 
 ## Milestones
 
-Times are Europe/Oslo, from the commits.
-
-- **2026-12-01 12:18** — First version, running on a Pi at home: TubeHaus' YouTube engine; Apple Music's charts,
-  editorial playlists, genres and Sing lists, every song verified on YouTube Music; checked playlists kept on the
-  Pi and walked in the background; album-mosaic covers; likes, dislikes and your own playlists; published on GitHub.
-- **2026-12-01 12:30** — Search from the Pi's own index (folding, aliases, misspellings), a nightly crawl of every
-  genre; radio built from Apple's similar artists instead of YouTube's; a song survives a server restart.
-- **2026-12-01 12:52** — Suggestions while typing: genres, artists, playlists and songs, with pictures.
-- **2026-12-01 12:57** — Artist pages: popular songs expand from 5 to all, one version of each (studio before live).
-- **2026-12-01 13:05** — The home network on the same port as Tailscale (8444), AAC for iPhone, several listeners
-  at once, and a lock-screen recipe for iPhone (still to be confirmed on a real one).
-- **2026-12-01 13:25** — The first sign of a bot wall stops all background work for 24 hours (a daily cap on
-  background searches is there too, off by default).
-- **2026-12-01 14:30** — Mail on a YouTube wall (Gmail over SMTP, or Brevo); the verified songs ship as a seed file.
-- **2026-12-01 16:15** — Confirmed on a real iPhone: plays with the screen off. The lock screen gets next/previous
-  track instead of ±10 s, and a station starts on the tap even when the Pi takes seconds to build it.
-- **2026-12-01 16:26** — Open pages update themselves after a deploy (at the next pause, never mid-song), and the
-  Pi knows which build every phone, browser and kitchen radio out there is running.
-- **2026-12-01 16:55** — Offline: download a playlist, album or your likes and play them without the Pi. A
-  Disliked songs list, and 👎 can be taken back.
-- **2026-12-01 21:50** — Runs in Docker with Caddy (a real certificate) and sign-in with Google, so phones can
-  reach it straight from the internet instead of through Tailscale's relays. Tested on a workstation.
-- **2026-12-01 22:20** — The server built from standard parts: oauth2-proxy for sign-in, SQLite for its state,
-  Hono, nodemailer and MiniSearch; kinder to the SD card. A daily check tells when TubeHaus' YouTube code moves.
-- **2026-12-01 22:30** — Renamed from Husmusikk to TommyTube, after its address (`tommytube.duckdns.org`).
-- **2026-12-01 23:15** — Live on the internet: a Pi 4 at home in Docker, a real certificate, sign-in with Google for
-  the family; phones reach the house directly instead of through Tailscale's relays.
-- **2026-12-02 20:45** — Search is fast again (tens of ms, not 16 s now and then): the Pi's index grows song by song
-  instead of being rebuilt whole, and the suggestions while typing are back.
-- **2026-12-03 10:05** — A second site behind the same sign-in: `karaoke.`, a karaoke player on another machine at
-  home, for a son's new band; one Google sign-in for both.
-- **2026-12-12** — The same library on every device: likes, dislikes and playlists follow the Google account.
-- **2026-12-12** — The old compilation discs as playlists (Absolute Music, Absolute Kidz, Mr Music). A playlist
-  plays once round and stops, and its radio is made from the whole list. A nightly catalogue for the Android app.
-- **2026-12-13** — The hits of each year, 1958–2022, from Norway's number ones and the year's compilation discs.
+- **2026-12-01** — First version, on a Pi at home, called Husmusikk: TubeHaus' YouTube engine; Apple Music's charts,
+  playlists, genres and Sing lists, every song verified on YouTube Music. The same day: search from the server's own
+  index, radio from Apple's similar artists, AAC and lock-screen controls for iPhone, offline playlists, pages that
+  update themselves, a pause and a mail at the first sign of a bot wall. By night renamed TommyTube, rebuilt from
+  standard parts, and live on the internet in Docker with sign-in with Google.
+- **2026-12-02** — The search index grows song by song instead of being rebuilt (tens of ms, not 16 s now and then).
+- **2026-12-03** — Other sites behind the same sign-in (the first: a karaoke player, for a son's new band).
+- **2026-12-12** — The same library on every device. The old compilation discs as playlists. A playlist plays once round
+  and stops, and its radio is made from the whole list. The Android app, first tried in React Native, in plain Kotlin,
+  with a nightly catalogue from the server.
+- **2026-12-13** — The hits of each year, 1958–2022. Downloads in the app.
+- **2026-12-31** — A visitor identity that YouTube refuses all audio is replaced, on the server and in the app (an app
+  that had drawn one never played anything). The app and the server share one branch and one repository for good.
 
 ## License
 

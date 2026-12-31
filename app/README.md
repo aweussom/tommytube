@@ -3,16 +3,14 @@
 A music player for Android that plays straight from YouTube Music on the phone, with no server in between
 and no account. Plain Kotlin: Jetpack Compose for the screens, Media3 for the playing.
 
-It is the phone version of [TommyTube](https://github.com/aweussom/tommytube), the music server for a
-Raspberry Pi at home. The server's page needs the Pi to fetch every song; the app only needs it for the
-catalogue, and has a copy of that inside.
-
-The name is a working title.
+It is the phone version of [TommyTube](../README.md), the music server for a Raspberry Pi at home, and lives in the
+same repository. The server's page needs the Pi to fetch every song; the app only needs it for the catalogue, and has
+a copy of that inside. For an iPhone there is only the page.
 
 ## What it does
 
-- **Home, Browse, genres and playlists** from a catalogue of 2,590 checked playlists and 110,000 songs
-  that ships inside the app. Browsing needs no network; the covers and the songs do.
+- **Home, Browse, genres and playlists** from a catalogue of some 3,000 checked playlists and 115,000 songs
+  (2026-12-31) that ships inside the app. Browsing needs no network; the covers and the songs do.
 - **Search as you type**, on the phone, over the catalogue: Norwegian letters folded (`pata` finds *Påtå*),
   word aliases (`jul` finds Christmas songs), prefixes, and misspelt words corrected. The keyboard's search
   key asks YouTube Music as well, for what the catalogue lacks. Earlier searches are listed under an empty box.
@@ -23,48 +21,53 @@ The name is a working title.
 - **No live versions** in a radio or an artist's songs, unless you pick one yourself. **Repeat** (all, one
   song) and **dislike** (skipped, never played again) on the player page.
 - After three hours with no one touching it, the music stops at the end of a song; Play goes on.
-- **Library**: liked and disliked songs and your own playlists. The build (commit and time) is at its foot. A song's menu suggests a playlist named after its genre.
+- **Library**: liked and disliked songs and your own playlists. The build (commit and time) is
+  at its foot. A song's menu suggests a playlist named after its genre.
 - **Downloads**: a Download button on Liked songs, your own playlists, the catalogue's playlists and albums.
-  The songs and their covers are kept on the phone and play with no network; a `↓` marks each one, and a green "Offline" pill
-  each downloaded list, wherever it shows (the Library lists the downloaded albums and catalogue playlists too). A downloaded playlist of
-  your own follows its changes; a like fetches nothing (Liked songs offers "Download 2 more"). Fetched on Wi-Fi only unless you say otherwise (at the foot of the Library), and only while the app is running. A tap on "✓ Downloaded" removes it.
+  The songs and their covers are kept on the phone and play with no network; a `↓` marks each one, and a green
+  "Offline" pill each downloaded list, wherever it shows (the Library lists the downloaded albums and catalogue
+  playlists too). A downloaded playlist of your own follows its changes; a like fetches nothing (Liked songs offers
+  "Download 2 more"). Fetched on Wi-Fi only unless you say otherwise (at the foot of the Library), and only while the
+  app is running. A tap on "✓ Downloaded" removes it.
 - **Recently played** and **You might like** on Home, from what was played on this phone.
-- **Backup**: Android's own, to your Google account: the library, the play history, the searches and the list of downloads (not the songs: they are fetched again).
+- **Backup**: Android's own, to your Google account: the library, the play history, the searches and the list of
+  downloads (not the songs: they are fetched again).
 
-Not there yet: Chromecast, the library shared with the server's page, Norwegian radio. `../TODO.md` has the list.
+Not there yet: Chromecast, the library shared with the server's page, Norwegian radio.
+[`../TODO.md`](../TODO.md) has the list.
 
 ## How it works
 
 - `core/`: pure Kotlin, no Android. `Yt.kt` talks to YouTube (InnerTube, the visitor identity, the chain of
   player clients), `Music.kt` parses its answers, `Search.kt` is the search. They are the server's `yt.js`,
   `music.js` and `search.js` translated, with the same tests against the same saved answers (`test/fixtures`).
-  A fix in one goes in the other.
+  A fix in one goes in the other, in the same commit.
 - `android/`: the app. `PlaybackService` owns the queue; each song is fetched whole to a file in the cache
   before it plays (`Songs.kt`; YouTube throttles a download without a `Range` header to about 33 KB/s).
   `Catalog.kt` keeps the catalogue in SQLite, `LocalSearch.kt` builds the search index from it at start
-  (about 3 s on a Galaxy S22), `History.kt` keeps what was played, `Library.kt` the likes and playlists, `Mix.kt` makes a list's radio.
-- **The catalogue** is made by the server every night (`catalog.js` there) as `catalog.ndjson.gz` with a
+  (about 3 s on a Galaxy S22), `History.kt` keeps what was played, `Library.kt` the likes and
+  playlists, `Mix.kt` makes a list's radio.
+- **The catalogue** is made by the server every night (`../catalog.js`) as `catalog.ndjson.gz` with a
   `catalog.json` beside it (time, size, SHA-256). The build fetches it into the app when the server has a
   newer one; the app asks for a newer one at most every six hours. The address is `CATALOG` in `App.kt`
   and `fetchCatalog` in `android/build.gradle.kts`.
 
 ## Build
 
-Needs the Android SDK and a JDK; Android Studio's own (`jbr`) is the one used.
+Needs the Android SDK and a JDK; Android Studio's own (`jbr`) is the one used. From this folder:
 
 ```sh
 export JAVA_HOME="C:/Program Files/Android/Android Studio/jbr"
 ./gradlew :core:test                  # the parsers, the player chain, the search; on the PC
 ./gradlew :android:assembleRelease    # build/tommytube.apk
-adb install -r android/build/outputs/apk/release/android-release.apk
+adb install -r build/tommytube.apk
 ```
 
-`local.properties` needs `sdk.dir=<the Android SDK>`. The release build is signed with the debug key, so it
-installs over itself but is not for a store. If the catalogue's server is out of reach the build uses the
-copy it has, and fails only when it has none.
+`local.properties` needs `sdk.dir=<the Android SDK>`. The release build is signed with the debug key, so it installs
+over an earlier one built on the same computer (library and downloads kept) but is not for a store. If the catalogue's
+server is out of reach the build uses the copy it has, and fails only when it has none.
 
-The tests in `core` read the saved answers in `../test/fixtures` (the server's repository). When this folder
-becomes a repository of its own, they come along, and the path in `core/build.gradle.kts` changes with them.
+The tests in `core` read the saved answers in `../test/fixtures`, the same as the server's tests.
 
 A newer catalogue can be laid on a phone by hand:
 
@@ -76,9 +79,12 @@ and is read the next time the app starts.
 
 ## When YouTube breaks it
 
-YouTube changes; the player clients in `PLAYERS` (`Yt.kt`) are what goes stale first. The server's `CLAUDE.md`
-says where current values show up (`yt.js` there is kept in step with TubeHaus). An app on a phone can't be
-fixed with a `git pull`, so a broken player means a new build.
+YouTube changes; the player clients in `PLAYERS` (`Yt.kt`) are what goes stale first. [`../CLAUDE.md`](../CLAUDE.md)
+says where current values show up (`../yt.js` is kept in step with TubeHaus). An app on a phone can't be fixed
+with a `git pull`, so a broken player means a new build.
+
+What the app is doing: `adb logcat -s tt`. Songs that never start, with "YouTube answered 403 for the file" there, were
+in builds before 2026-12-31 a visitor identity YouTube refused; later builds replace it by themselves.
 
 ## What to know before using it
 
