@@ -31,9 +31,8 @@ Open work only. What was built is in the README (Milestones) and the git history
 
 ## The server and the page
 
-- **Look through the open `tubehaus` issues** (25 on 2026-12-31) and close them. The watch's word list catches much that
-  isn't ours (`bot`, `player`, `Range`), and TubeHaus split its server into `server/tubehaus/` on 2026-12-25: narrow the
-  watch to `youtube/client.py`, `youtube/video.py` and `streams/googlevideo.py`?
+- **Look through the open `tubehaus` issues** (#1 to #24 on 2027-01-01) and close them. Most are from before the watch was
+  narrowed to the three files we ported from.
 - **A daily `deno task check` on the Pi** that says when YouTube changed something.
 - **A disk cache for liked songs**: a song played often is fetched once, and plays when YouTube walls.
 - **The page on Preact + htm** (no build step, ~5 kB; the owner: "a normal-sized library made for this kind of app,

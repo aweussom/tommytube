@@ -208,6 +208,16 @@ vacuum, and `autoVacuum: false`.
   is cut. No `stream` errors in the server's log in the 72 hours before. The bot-check pause (#184) we already have
   in a stricter form: the first wall stops all background work for 24 h.
 
+## Watching all of TubeHaus' `server/` for changes
+
+- **Tried:** `tubehaus-watch.yml` with a word list (`bot`, `player`, `Range`, `503` …) over every file under `server/`,
+  from 2026-12-01 to 2027-01-01.
+- **Verdict:** only the three files `yt.js` came from: `youtube/client.py`, `youtube/video.py`, `streams/googlevideo.py`.
+- **Why not:** 25 issues in a month, none closed along the way, so one that mattered would have drowned. Of the 10
+  commits in #22 to #25, 3 touched those files and none needed porting; #25 was a "503" in a comment about Home's dates.
+- **The price:** a finding in another file is missed, such as `web/stream_out.py` on 2026-12-26 (YouTube sends a range
+  over 10 MiB at about 30 Mbit/s; no matter for a song). A moved file makes the run fail, so the watch can't go quiet.
+
 ## Syncing the library through the owner's Google Drive
 
 - **Tried:** not built; it was the plan in TODO.md from 2026-12-01 (Google sign-in in the page, scope

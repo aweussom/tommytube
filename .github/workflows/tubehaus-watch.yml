@@ -1,7 +1,8 @@
-# yt.js is TubeHaus' YouTube engine ported to JavaScript (server/tubehaus_server.py: the player clients, visitor
-# identity, bot checks, stream ranges). When TubeHaus changes that code, YouTube has usually moved, and yt.js should
-# follow. Once a day this looks at TubeHaus' recent commits under server/ and opens an issue here (GitHub mails the
-# owner) for those whose changed lines touch the borrowed parts. Commits already in an issue aren't reported again.
+# yt.js is TubeHaus' YouTube engine ported to JavaScript (the three files in `files` below: the player clients,
+# visitor identity, bot checks, stream ranges). When TubeHaus changes that code, YouTube has usually moved, and yt.js should
+# follow. Once a day this looks at TubeHaus' recent commits to those files and opens an issue here (GitHub mails
+# the owner) for those whose changed lines touch the borrowed parts. If one of the files is gone (moved, renamed), the
+# run fails instead of going quiet. Commits already in an issue aren't reported again.
 name: Watch TubeHaus' YouTube code
 
 on:
@@ -21,6 +22,9 @@ jobs:
         with:
           script: |
             const up = { owner: "biolend83", repo: "tubehaus" };
+            // where the borrowed code lives (the whole of server/ was mostly noise: TODONT.md)
+            const files = ["youtube/client.py", "youtube/video.py", "streams/googlevideo.py"].map((f) => `server/tubehaus/${f}`);
+            for (const path of files) await github.rest.repos.getContent({ ...up, path }); // 404 when moved: fail loudly
             // what yt.js borrowed; a changed line mentioning any of these is worth a look
             const borrowed = /VISIONOS|IOS_PRODUCER|ANDROID_VR|clientName|clientVersion|deviceModel|userAgent|_UA\b|innertube|visitor|LOGIN_REQUIRED|UNPLAYABLE|bot|po.?token|player|googlevideo|Range|itag|reroll|429|503/i;
             const since = new Date(Date.now() - 4 * 24 * 3600e3).toISOString(); // a missed day or two is caught up
@@ -31,7 +35,7 @@ jobs:
             for (const c of commits.reverse()) {
               if (seen.has(c.sha)) continue;
               const { data } = await github.rest.repos.getCommit({ ...up, ref: c.sha });
-              const lines = (data.files || []).filter((f) => f.filename.startsWith("server/"))
+              const lines = (data.files || []).filter((f) => files.includes(f.filename))
                 .flatMap((f) => (f.patch || "").split("\n").filter((l) => /^[+-][^+-]/.test(l) && borrowed.test(l)).map((l) => `${f.filename}: ${l.slice(0, 160)}`));
               if (lines.length) hits.push({ c, lines });
             }
