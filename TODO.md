@@ -58,8 +58,9 @@ Open work only. What was built is in the README (Milestones) and the git history
   Default Media Receiver), and the phone serving the song's file over the home network (a small HTTP server, Range
   answered), since a googlevideo URL can't be handed on. To find out: Opus in WebM on the Chromecast at hand (else AAC),
   the queue and next song while casting, what the battery saver does to the server.
-- **The player's volatile values** (`PLAYERS` in `Yt.kt`) fetched from the server, so a YouTube change doesn't need a
-  new APK.
+- **The app updates itself** from GitHub Releases, for what `players.json` can't carry (code). Needs a signing key of its
+  own first (it is signed with the debug key, and a new key means one uninstall), a rising `versionCode`, and an Action
+  that builds.
 - **A song's radio from Apple's similar artists**, as on the page; the app's is YouTube Music's own.
 - **The library shared with the server** (`public/library.js` has the rules); the app has no sign-in today.
 - **Downloads**, not tried: waiting for Wi-Fi, a list that changes, removing one, the app put away while it fetches (the

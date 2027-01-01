@@ -10,12 +10,16 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.tommytube.core.Http
+import org.tommytube.core.Players
 import org.tommytube.core.Yt
 import java.io.File
 import java.util.concurrent.TimeUnit
 
 /** where the catalogue is published (catalog.js on the server); to move to a static host */
 const val CATALOG = "https://tommytube.duckdns.org:8443/catalog"
+
+/** the values that follow YouTube's changes (core's Players.kt), as they are in the repository now */
+const val PLAYERS = "https://raw.githubusercontent.com/aweussom/tommytube/main/players.json"
 
 class App : Application() {
     lateinit var yt: Yt
@@ -31,6 +35,11 @@ class App : Application() {
         super.onCreate()
         val prefs = getSharedPreferences("yt", MODE_PRIVATE)
         val client = OkHttpClient()
+        // players.json as last fetched; not after the app was updated: the one it came with may be newer
+        val kept = File(filesDir, "players.json")
+        val installed = packageManager.getPackageInfo(packageName, 0).lastUpdateTime
+        val players = if (prefs.getLong("playersFor", 0) != installed) null
+            else runCatching { Players.parse(kept.readText()) }.onFailure { Log.w("tt", "players.json kept: $it") }.getOrNull()
         yt = Yt(
             OkHttp(client),
             // the visitor identity is kept, as the server keeps its own: a new one for every start looks like a bot
@@ -38,7 +47,11 @@ class App : Application() {
             onVisitor = { prefs.edit().putString("visitor", it).apply() },
             log = { Log.i("tt", it) },
             onWall = { Log.w("tt", "wall: $it") },
+            players = players ?: Players.bundled,
+            fetchPlayers = { fetchPlayers(client) },
+            onPlayers = { kept.writeText(it); prefs.edit().putLong("playersFor", installed).apply() },
         )
+        kotlin.concurrent.thread { kotlinx.coroutines.runBlocking { yt.renew(yt.players) } }
         catalog = Catalog(this)
         history = History(this)
         searches = Searches(java.io.File(filesDir, "searches.txt"))
@@ -59,6 +72,13 @@ class App : Application() {
         downloads = Downloads(this, File(filesDir, "downloads.json"), songs, Covers(File(filesDir, "kept-art"), client), library, catalog) { Log.i("tt", it) }
         library.onChange = downloads::run
         downloads.run()
+    }
+}
+
+private suspend fun fetchPlayers(client: OkHttpClient): String = withContext(Dispatchers.IO) {
+    client.newBuilder().callTimeout(10, TimeUnit.SECONDS).build().newCall(Request.Builder().url(PLAYERS).build()).execute().use {
+        if (it.code != 200) throw java.io.IOException("GitHub answered ${it.code}")
+        it.body.string()
     }
 }
 

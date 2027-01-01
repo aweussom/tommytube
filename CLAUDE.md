@@ -14,6 +14,11 @@ out (a line in the README's Milestones if a listener would notice).
   `youtube/video.py` and `streams/googlevideo.py`) and kept in step with it: a daily Action
   (`.github/workflows/tubehaus-watch.yml`) opens an issue labelled `tubehaus` when TubeHaus changes that code. Port its
   fixes rather than finding our own (the owner: don't chase YouTube's moving goalposts alone).
+- `players.json`: **what YouTube makes us change now and then** (client versions, User-Agents, formats in order), one file
+  for the server (`yt.js`) and the app. The app has a copy inside (`Players.kt`) and fetches the one on `main` from
+  GitHub at start and when a song fails (`Yt.renew`): **a push to `main` reaches the phones**, with no build in between.
+  What it can't use (`Players.parse`) it leaves. Raise `format` only when an older app couldn't read the file: that app
+  then stays on the values it has. The server gets it with a deploy.
 - `music.js`: pure parsers, WEB_REMIX JSON to `{song}` / `{card}` objects. No network, no Deno: tested under
   Deno and Node against `test/fixtures/` (real answers, trimmed, saved 2026-12-01 from Norway).
 - `main.js`: **Hono** on `Deno.serve`. JSON API with a TTL cache (stale served if YouTube fails), `/stream/<id>` proxy,
@@ -160,11 +165,12 @@ as well.
 ## When YouTube breaks it
 
 1. `docker compose exec tommytube deno task check` on the Pi says which step fails; for the app, `adb logcat -s tt`.
-2. Player failures: update the client versions in `PLAYERS` (`yt.js` and `Yt.kt`). TubeHaus' `ENG_PLAYERS` and yt-dlp's
+2. Player failures: update the client versions in `players.json` (server and app). TubeHaus' `ENG_PLAYERS` and yt-dlp's
    `_base.py` are where current values show up first.
 3. Parser failures: save a fresh answer (see how `test/fixtures` were made: trim `menu`, tracking params)
    and fix `music.js` and `Music.kt` against it, with a test in both.
-4. The Pi gets it with a deploy; the app needs a new APK (built from a clean commit, so its version names one).
+4. The Pi gets it with a deploy. The app fetches `players.json` by itself once it is on `main`; a change to the code
+   needs a new APK (built from a clean commit, so its version names one).
 
 ## Conventions
 

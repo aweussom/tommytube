@@ -18,6 +18,9 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }
 
+// players.json (the repository's root, shared with the server) ships inside the app
+tasks.processResources { from(rootDir.resolve("../players.json")) }
+
 tasks.test {
     useJUnitPlatform()
     // the same saved answers the server's tests use (test/fixtures in the repository)

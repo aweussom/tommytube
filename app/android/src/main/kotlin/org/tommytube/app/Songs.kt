@@ -58,13 +58,19 @@ class Songs(private val dir: File, private val keptDir: File, private val yt: Yt
         // a refused URL (403: it was made for another address, or has expired) is asked for again, once; refused
         // again, the identity it was asked for with may be one that never gets a file, and is replaced (Yt.refused)
         var fresh = false
+        var renewed = false
         while (true) {
+            val used = yt.players
             val s = yt.stream(id, fresh)
             try {
                 return fetch(id, s).also { yt.delivered(s) }
             } catch (e: IOException) {
                 log("fetch $id: ${e.message}")
-                if (fresh && !(e is Refused && yt.refused(id, s))) throw e
+                if (fresh && !(e is Refused && yt.refused(id, s))) {
+                    // a client whose files no longer come whole: once more if the repository names others (Yt.renew)
+                    if (renewed || !yt.renew(used)) throw e
+                    renewed = true
+                }
                 fresh = true
             }
         }

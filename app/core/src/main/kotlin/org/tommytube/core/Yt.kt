@@ -39,11 +39,6 @@ data class Stream(
 )
 data class Streams(val opus: Stream, val aac: Stream?)
 
-/** (context.client, X-YouTube-Client-Name, User-Agent) */
-class PlayerClient(val client: Map<String, Any>, val cid: Int, val ua: String) {
-    val name get() = client["clientName"] as String
-}
-
 class Yt(
     private val http: Http,
     var hl: String = "en",
@@ -54,38 +49,51 @@ class Yt(
     private val log: (String) -> Unit = {},
     /** told about every sign of a wall (429/503 from InnerTube, LOGIN_REQUIRED on a player) */
     var onWall: (String) -> Unit = {},
+    /** the clients and formats to use (players.json): the app's own copy, or one fetched earlier */
+    @Volatile var players: Players = Players.bundled,
+    /** the players.json in the repository now, or null when it can't be had; `onPlayers` is told of a new one, to keep it */
+    private val fetchPlayers: suspend () -> String? = { null },
+    private val onPlayers: (String) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     companion object {
-        const val BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
-        val WEB = mapOf<String, Any>("clientName" to "WEB", "clientVersion" to "2.20260708.00.00")
-        val REMIX = mapOf<String, Any>("clientName" to "WEB_REMIX", "clientVersion" to "1.20261104.00.00")
-
-        // Tried in order. When YouTube stops answering one, its version is the first thing to update (TubeHaus
-        // keeps the same table, and yt-dlp is the upstream). The same values as PLAYERS in yt.js.
-        // Not ANDROID_VR: its URLs stop after the first MB or so (TODONT).
-        val PLAYERS = listOf(
-            PlayerClient(mapOf("clientName" to "VISIONOS", "clientVersion" to "1.02", "deviceMake" to "Apple", "deviceModel" to "RealityDevice17,1", "osName" to "visionOS", "osVersion" to "26.5.23O471"),
-                101, "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"),
-            PlayerClient(mapOf("clientName" to "IOS_PRODUCER", "clientVersion" to "0.147.945", "deviceMake" to "Apple", "deviceModel" to "iPhone16,2", "osName" to "iPhone", "osVersion" to "18.3.2.22D82"),
-                92, "com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"),
-        )
-
         /** the "Songs" filter of a search (ytmusicapi's params) */
         const val SONGS = "EgWKAQIIAWoQEBAQBRAJEAoQBBAVEA4QEQ=="
 
         private val json = Json { ignoreUnknownKeys = true }
 
         /** pick the audio: Opus (251, ~130 kbit/s) when there is one, else AAC (140, 128 kbit/s), else the best audio */
-        fun pickAudio(formats: List<JsonElement>, prefer: String = "opus"): JsonElement? {
+        fun pickAudio(formats: List<JsonElement>, prefer: String = "opus", players: Players = Players.bundled): JsonElement? {
             val audio = formats.filter {
                 !it["url"].str().isNullOrEmpty() && it["mimeType"].str()?.startsWith("audio/") == true &&
                     (it["isDrc"] as? JsonPrimitive)?.content != "true" && (it["contentLength"].num() ?: 0.0) > 0
             }.filter { val t = it["audioTrack"]; t == null || (t["audioIsDefault"] as? JsonPrimitive)?.content != "false" } // the original-language track, not a dub
-            val by = { itag: Int -> audio.firstOrNull { it["itag"].num()?.toInt() == itag } }
-            val pick = if (prefer == "aac") by(140) ?: by(251) else by(251) ?: by(140)
+            val pick = (if (prefer == "aac") players.aac else players.opus)
+                .firstNotNullOfOrNull { itag -> audio.firstOrNull { it["itag"].num()?.toInt() == itag } }
             return pick ?: audio.maxByOrNull { it["bitrate"].num() ?: 0.0 }
         }
+    }
+
+    // ---------------------------------------------------------------- players.json
+    private val renewLock = Mutex()
+    private var renewed = Long.MIN_VALUE // when the repository last answered
+
+    /**
+     * Look for newer values than `used`, the ones that just failed; true = there are some, so try again. The repository
+     * is asked at most every ten minutes: a song nobody may play fails the same way as an outdated client.
+     */
+    suspend fun renew(used: Players): Boolean = renewLock.withLock {
+        if (players != used) return true // another song found them already
+        if (renewed != Long.MIN_VALUE && now() - renewed < 10 * 60_000L) return false
+        val text = try { fetchPlayers() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { log("players.json: $e"); null }
+        if (text == null) return false
+        renewed = now()
+        val new = try { Players.parse(text) } catch (e: Exception) { log("players.json not used: ${e.message}"); return false }
+        if (new == used) return false
+        players = new
+        onPlayers(text)
+        log("players.json: new values, ${new.players.joinToString { "${it.name} ${it.client["clientVersion"]}" }}")
+        true
     }
 
     // ---------------------------------------------------------------- visitor identity
@@ -148,9 +156,9 @@ class Yt(
      */
     suspend fun call(
         endpoint: String, body: JsonObject, music: Boolean = false, client: Map<String, Any>? = null, cid: Int = 1,
-        ua: String = BROWSER_UA, withVisitor: Boolean = true, timeoutMs: Long = 15_000,
+        ua: String = players.browserUa, withVisitor: Boolean = true, timeoutMs: Long = 15_000,
     ): JsonElement {
-        val c = client ?: if (music) REMIX else WEB
+        val c = client ?: if (music) players.remix else players.web
         val v = if (withVisitor) visitorId() else null
         val host = if (music) "music.youtube.com" else "www.youtube.com"
         val ctx = context(c, buildMap {
@@ -198,13 +206,13 @@ class Yt(
     private class Answer(val d: JsonElement, val client: String, val ua: String, val visitor: String?)
 
     /** the first player answer with plain stream URLs; all walled -> a new visitor identity, once */
-    private suspend fun askPlayers(vid: String): Answer {
+    private suspend fun askPlayers(vid: String, use: Players): Answer {
         var firstRefusal: JsonElement? = null
         val refused = { reason: String -> json.parseToJsonElement("""{"playabilityStatus":{"status":"ERROR","reason":${JsonPrimitive(reason)}}}""") }
         val body = buildJsonObject { put("videoId", vid); put("contentCheckOk", true); put("racyCheckOk", true) }
         for (attempt in 0 until 2) {
             var allWalled = true
-            for (p in PLAYERS) {
+            for (p in use.players) {
                 val who = visitorId()
                 val d = try {
                     call("player", body, client = p.client, cid = p.cid, ua = p.ua, timeoutMs = 20_000)
@@ -247,7 +255,15 @@ class Yt(
 
     private suspend fun ask(vid: String): Streams {
         val t0 = now()
-        val a = askPlayers(vid)
+        var use = players
+        val a = try {
+            askPlayers(vid, use)
+        } catch (e: YtError) {
+            // perhaps YouTube has closed these clients: once more if the repository has others
+            if (!renew(use)) throw e
+            use = players
+            askPlayers(vid, use)
+        }
         val formats = a.d["streamingData"]["adaptiveFormats"].arr()
         val make = { f: JsonElement? ->
             f?.let {
@@ -257,8 +273,8 @@ class Yt(
                 )
             }
         }
-        val opus = make(pickAudio(formats, "opus")) ?: throw YtError("No audio for this video", 404)
-        val aac = make(pickAudio(formats, "aac"))
+        val opus = make(pickAudio(formats, "opus", use)) ?: throw YtError("No audio for this video", 404)
+        val aac = make(pickAudio(formats, "aac", use))
         log("player $vid ${a.client} itag ${opus.itag}/${aac?.itag} in ${now() - t0} ms")
         return Streams(opus, aac)
     }

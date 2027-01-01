@@ -254,6 +254,7 @@ dropped, and why; `TODO.md` what's next.
 - **2026-12-13** — The hits of each year, 1958–2022. Downloads in the app.
 - **2026-12-31** — A visitor identity that YouTube refuses all audio is replaced, on the server and in the app (an app
   that had drawn one never played anything). The app and the server share one branch and one repository for good.
+- **2027-01-01** — The app fetches new player values (`players.json`) by itself when YouTube changes, without a new build.
 
 ## License
 

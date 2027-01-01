@@ -79,9 +79,9 @@ and is read the next time the app starts.
 
 ## When YouTube breaks it
 
-YouTube changes; the player clients in `PLAYERS` (`Yt.kt`) are what goes stale first. [`../CLAUDE.md`](../CLAUDE.md)
-says where current values show up (`../yt.js` is kept in step with TubeHaus). An app on a phone can't be fixed
-with a `git pull`, so a broken player means a new build.
+YouTube changes; the player clients in [`../players.json`](../players.json) are what goes stale first.
+[`../CLAUDE.md`](../CLAUDE.md) says where current values show up. The app fetches that file from `main` by itself, at
+start and when a song fails, so new values need no new build; a change to the code does.
 
 What the app is doing: `adb logcat -s tt`. Songs that never start, with "YouTube answered 403 for the file" there, were
 in builds before 2026-12-31 a visitor identity YouTube refused; later builds replace it by themselves.

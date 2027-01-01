@@ -7,19 +7,12 @@
 //  * stream URLs only play from the address that asked for them, so the audio goes through this server;
 //  * a googlevideo GET without a Range header is throttled to ~33 KB/s; with one it is ~9 MB/s.
 
-const BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
-const WEB = { clientName: "WEB", clientVersion: "2.20260708.00.00" };
-const REMIX = { clientName: "WEB_REMIX", clientVersion: "1.20261104.00.00" };
-
-// (context.client, X-YouTube-Client-Name, User-Agent), tried in order. When YouTube stops answering one,
-// its version is the first thing to update (TubeHaus keeps the same table, and yt-dlp is the upstream).
+// The values YouTube makes us change now and then are in players.json, which the Android app reads too (it fetches the
+// one on `main` by itself). `players` are tried in order. When YouTube stops answering one, its version is the first
+// thing to update (TubeHaus keeps the same table, and yt-dlp is the upstream).
 // Not ANDROID_VR, TubeHaus' third: its URLs stop after the first MB or so (TODONT).
-export const PLAYERS = [
-  [{ clientName: "VISIONOS", clientVersion: "1.02", deviceMake: "Apple", deviceModel: "RealityDevice17,1", osName: "visionOS", osVersion: "26.5.23O471" },
-    101, "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"],
-  [{ clientName: "IOS_PRODUCER", clientVersion: "0.147.945", deviceMake: "Apple", deviceModel: "iPhone16,2", osName: "iPhone", osVersion: "18.3.2.22D82" },
-    92, "com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"],
-];
+import table from "./players.json" with { type: "json" };
+const { browserUa: BROWSER_UA, web: WEB, remix: REMIX, players: PLAYERS, itags: ITAGS } = table;
 
 export class YtError extends Error {
   /** status: the HTTP status this server should answer with */
@@ -154,7 +147,7 @@ async function askPlayers(vid) {
   let firstRefusal = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     let allWalled = true;
-    for (const [client, cid, ua] of PLAYERS) {
+    for (const { client, cid, ua } of PLAYERS) {
       let d;
       const who = await visitorId();
       try {
@@ -179,8 +172,7 @@ async function askPlayers(vid) {
 export function pickAudio(formats, prefer = "opus") {
   const audio = (formats || []).filter((f) => f.url && f.mimeType?.startsWith("audio/") && !f.isDrc && Number(f.contentLength) > 0)
     .filter((f) => !f.audioTrack || f.audioTrack.audioIsDefault !== false); // the original-language track, not a dub
-  const by = (itag) => audio.find((f) => f.itag === itag);
-  const pick = prefer === "aac" ? by(140) || by(251) : by(251) || by(140);
+  const pick = (ITAGS[prefer] || ITAGS.opus).map((itag) => audio.find((f) => f.itag === itag)).find(Boolean);
   return pick || audio.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0))[0] || null;
 }
 

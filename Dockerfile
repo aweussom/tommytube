@@ -3,7 +3,7 @@
 FROM denoland/deno:2.9.8
 
 WORKDIR /app
-COPY deno.json deno.lock ./
+COPY deno.json deno.lock players.json ./
 COPY *.js ./
 COPY public ./public
 COPY seed ./seed

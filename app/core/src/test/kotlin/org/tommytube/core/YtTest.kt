@@ -100,6 +100,42 @@ class YtTest {
         assertEquals(3, n)
     }
 
+    private fun table(client: String) = """{"format":1,"browserUa":"B","web":{"clientName":"WEB","clientVersion":"1"},"remix":{"clientName":"WEB_REMIX","clientVersion":"1"},
+        "players":[{"client":{"clientName":"$client","clientVersion":"2","androidSdkVersion":34},"cid":5,"ua":"U"}],"itags":{"opus":[251],"aac":[140]}}"""
+
+    @Test fun `players - when every client fails, newer ones from the repository are tried, and kept`() = runTest {
+        var t = 0L
+        var fetches = 0
+        var repository: String? = null
+        val kept = mutableListOf<String>()
+        val http = Fake { _, c, _ -> Http.Response(200, if (c == "NEW") ok else wall.replace("LOGIN_REQUIRED", "UNPLAYABLE")) }
+        val yt = Yt(http, visitor = "V0", fetchPlayers = { fetches++; repository }, onPlayers = kept::add, now = { t })
+        assertFailsWith<YtError> { yt.stream("a") }
+        repository = table("NEW")
+        assertEquals("NEW", yt.stream("a").client, "no answer from the repository last time: asked again at once")
+        assertEquals(listOf(table("NEW")), kept)
+        assertTrue(yt.renew(Players.bundled), "another song that failed with the old ones")
+        assertEquals(2, fetches)
+        assertFalse(yt.renew(yt.players), "asked just now")
+        assertEquals(2, fetches)
+        t += 11 * 60_000L
+        assertFalse(yt.renew(yt.players), "asked again, and nothing new")
+        assertEquals(3, fetches)
+    }
+
+    @Test fun `players - a fetched file that can't be used changes nothing`() = runTest {
+        val good = table("NEW")
+        assertEquals(34L, Players.parse(good).players[0].client["androidSdkVersion"])
+        val bad = listOf("", "404: Not Found", "{}", good.replace("\"format\":1", "\"format\":2"), good.replace("\"cid\":5,", ""), good.replace("\"U\"", "\"Ü\""),
+            good.replace("\"clientVersion\":\"2\",", ""), good.replace("[251]", "[]"), good.replace(Regex("\"players\":\\[.*\\],\"itags\""), "\"players\":[],\"itags\""))
+        for (b in bad) {
+            assertTrue(b != good)
+            val yt = Yt(Fake { _, _, _ -> Http.Response(200, ok) }, visitor = "V0", fetchPlayers = { b }, onPlayers = { error("kept $b") })
+            assertFalse(yt.renew(yt.players), b)
+            assertEquals(Players.bundled, yt.players)
+        }
+    }
+
     @Test fun `call - 404 is not found, and a search is parsed`() = runTest {
         val http = Fake { e, c, _ ->
             when (e) {
